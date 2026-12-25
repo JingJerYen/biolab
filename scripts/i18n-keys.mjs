@@ -8,6 +8,8 @@ export const SKIP_KEYS = new Set(['as', 'skill',
   // references to scene items, reagents, tools and controls
   'reagent', 'to', 'tool', 'tools', 'item', 'from', 'at', 'how', 'in', 'on', 'if', 'burette', 'flask', 'control', 'meter',
   'indicator', 'probe', 'of', 'fromPort', 'toPort', 'during', 'apply', 'acid', 'pip',
+  // at the microscope: slide modules, their places, layers and classes of cell
+  'slide', 'opts', 'layer', 'cls', 'need',
   // drawing data
   'icon', 'sfx', 'solid', 'solidKind', 'metal', 'medium', 'ease', 'by', 'side', 'shape', 'color', 'flame', 'gas', 'liquid',
   // particle view

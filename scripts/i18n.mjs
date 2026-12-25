@@ -45,7 +45,7 @@ async function dump() {
         } else if (typeof v === 'object') {
           for (const k of Object.keys(v)) walk(v[k], path ? `${path}.${k}` : k, k);
         } else if (typeof v === 'string') {
-          rows.push([path, SKIP_KEYS.has(key) || COLOR.test(v) || /\.indicator\.name$/.test(path) ? 'id' : 'text', v]);
+          rows.push([path, SKIP_KEYS.has(key) || COLOR.test(v) || /\.indicator\.name$/.test(path) || /\.opts\./.test(path) ? 'id' : 'text', v]);
         } else rows.push([path, 'val', v]);
       };
       walk(exp, '', '');

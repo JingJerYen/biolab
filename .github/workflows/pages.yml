@@ -21,8 +21,12 @@ jobs:
         with:
           node-version: 22
       - run: npm ci
+      - run: npm run index
       - run: npm run check
       - run: npm run optics
+      - run: npm run validate
+      - run: npm run balance
+      - run: npm run i18n
 
   # The site is served from the gh-pages branch (Settings > Pages > Deploy from a branch).
   deploy:
@@ -36,7 +40,8 @@ jobs:
       - name: Collect the static site
         run: |
           mkdir _site
-          cp -r index.html manifest.webmanifest icons css src _site/
+          cp -r index.html manifest.webmanifest sw.js icons css src experiments _site/
+          rm -f _site/src/types.d.ts
           touch _site/.nojekyll
       - name: Publish to the gh-pages branch
         working-directory: _site

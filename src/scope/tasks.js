@@ -12,6 +12,9 @@ import { tr } from '../lang.js';
  * @property {number} r  how close a tap must be
  * @property {string} cls  what it is ('metaphase', 'plasmolysed', 'stoma' …)
  * @property {number} [z]  height of the layer it lies in
+ * @property {number} [hw]  for a long cell: half its length
+ * @property {number} [hh]  for a long cell: half its width
+ * @property {number} [rot] for a long cell: the way it lies, in radians
  */
 
 /** @typedef {{id: string, text: string, ok: boolean}} Check */
@@ -115,9 +118,16 @@ export function thingsIn(prep, x0, y0, x1, y1) {
  */
 export function pick(prep, x, y, slack = 6) {
   let best = null, bd = Infinity;
-  for (const t of thingsIn(prep, x - 80, y - 80, x + 80, y + 80)) {
-    const dist = Math.hypot(t.x - x, t.y - y);
-    if (dist <= t.r + slack && dist < bd) { best = t; bd = dist; }
+  for (const t of thingsIn(prep, x - 260, y - 260, x + 260, y + 260)) {
+    let dist = Math.hypot(t.x - x, t.y - y);
+    if (t.hw) {
+      // a long cell is a box: anywhere inside it counts, and the nearest centre wins
+      const c = Math.cos(-(t.rot || 0)), s = Math.sin(-(t.rot || 0));
+      const lx = (x - t.x) * c - (y - t.y) * s, ly = (x - t.x) * s + (y - t.y) * c;
+      if (Math.abs(lx) > t.hw + slack || Math.abs(ly) > (t.hh || t.r) + slack) continue;
+      dist = Math.hypot(lx / t.hw, ly / (t.hh || t.r));
+    } else if (dist > t.r + slack) continue;
+    if (dist < bd) { best = t; bd = dist; }
   }
   return best;
 }

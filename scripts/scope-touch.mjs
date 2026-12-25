@@ -40,7 +40,7 @@ const swipe = async (a, dx, dy, steps = 12) => {
 };
 const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
 
-await page.goto(`${base}/?lang=en`);
+await page.goto(`${base}/?lang=en#microscope`);
 await page.waitForFunction(() => /** @type {any} */ (window).biolab);
 await page.evaluate(() => /** @type {any} */ (window).biolab.screen.load('onion-root-tip', 42));
 await frame();

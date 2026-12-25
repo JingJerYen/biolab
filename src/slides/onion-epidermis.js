@@ -6,10 +6,14 @@ import { rng, noise2, blob, trace, glass, lw } from './common.js';
 // stained with iodine, and as it looks in plain water
 const INKS = {
   iodine: { wall: 'rgba(112,78,26,0.8)', tint: 'rgba(214,168,62,0.13)', nucleus: 'rgba(146,92,18,0.8)', nucleolus: 'rgba(84,46,8,0.9)', strand: 'rgba(120,90,40,0.2)', grain: 'rgba(110,80,30,0.4)', rim: 'rgba(84,50,10,0.7)', map: 'rgba(201,150,47,0.5)' },
+  red: { wall: 'rgba(92,70,96,0.72)', tint: 'rgba(210,190,214,0.05)', nucleus: 'rgba(90,30,80,0.25)', nucleolus: 'rgba(70,20,60,0.3)', strand: 'rgba(110,80,110,0.1)', grain: 'rgba(100,70,100,0.2)', rim: 'rgba(80,40,80,0.3)', map: 'rgba(142,58,108,0.6)' },
   none: { wall: 'rgba(96,104,100,0.5)', tint: 'rgba(200,214,208,0.05)', nucleus: 'rgba(120,130,124,0.16)', nucleolus: 'rgba(90,100,96,0.3)', strand: 'rgba(110,120,116,0.1)', grain: 'rgba(100,110,106,0.2)', rim: 'rgba(90,100,96,0.3)', map: 'rgba(214,220,214,0.3)' },
 };
 
-export default {
+/** Sucrose concentration (mol dm^-3) at which half the cells of a red onion epidermis are plasmolysed. */
+export const INCIPIENT = 0.47;
+
+const epidermis = {
   id: 'onion-epidermis',
   name: tr('Onion epidermis', '洋蔥表皮細胞'),
   note: tr('Wet mount, iodine stain', '水埋玻片，碘液染色'),
@@ -17,12 +21,16 @@ export default {
 
   /**
    * @param {number} seed
-   * @param {{stain?: 'iodine' | 'none', bubbles?: number}} [opts]  an unstained mount shows walls and little else
+   * @param {{stain?: 'iodine' | 'none', bubbles?: number, red?: boolean, conc?: number}} [opts]
+   *   an unstained mount shows walls and little else; `red` is the purple outer epidermis of a red onion,
+   *   mounted in sucrose solution of concentration `conc`
    * @returns {import('./common.js').Prepared}
    */
   make(seed, opts = {}) {
     const r = rng(seed);
-    const ink = INKS[opts.stain === 'none' ? 'none' : 'iodine'];
+    const red = !!opts.red;
+    const conc = opts.conc ?? 0;
+    const ink = red ? INKS.red : INKS[opts.stain === 'none' ? 'none' : 'iodine'];
     const WALL = ink.wall, TINT = ink.tint, NUCLEUS = ink.nucleus, NUCLEOLUS = ink.nucleolus;
     const ox = (r() * 2 - 1) * 2200, oy = (r() * 2 - 1) * 1800, rot = (r() * 2 - 1) * 0.5;
     const patch = blob(r, 0, 0, 3300 + r() * 500, 2300 + r() * 400);
@@ -49,6 +57,10 @@ export default {
             nw: 10 + r() * 3, nh: 7.5 + r() * 2.5, nt: (r() - 0.5) * 0.8,
             nz: r() < 0.5 ? 0 : 1,
             g: Math.floor(r() * 1e9),
+            cx, cy, len, hgt,
+            // each cell has its own sap concentration, so they do not all plasmolyse at once
+            thr: INCIPIENT + (r() + r() + r() - 1.5) * 0.11, hue: r(),
+            px: (r() - 0.5) * 0.5, py: (r() - 0.5) * 0.3, two: r() < 0.3,
           });
         }
         a = b; a2 = b2; ap = bp;
@@ -150,19 +162,60 @@ export default {
       });
     };
 
+    // red onion: the vacuole is full of purple sap, and it shrinks from the wall in a strong solution
+    const sap = (ctx, v) => {
+      each(ctx, v, (c, row) => {
+        const over = conc - c.thr;
+        if (over <= 0) {
+          const top = edge(row.i, row.y0, c.cx), bot = edge(row.i + 1, row.y1, c.cx);
+          // turgid: the vacuole presses the cytoplasm against the wall, so the whole cell is coloured
+          ctx.fillStyle = `rgba(${150 - c.hue * 22 | 0},${50 + c.hue * 16 | 0},128,${(0.5 + c.hue * 0.22).toFixed(2)})`;
+          ctx.beginPath();
+          ctx.roundRect(c.a + 3, top + 3, c.len - 6, bot - top - 6, 8);
+          ctx.fill();
+          return;
+        }
+        // the protoplast has pulled away: smaller and darker, the sap more concentrated
+        const g = Math.min(1, 0.25 + over / 0.22);
+        const rx = (c.len / 2 - 4) * (1 - 0.5 * g), ry = (c.hgt / 2 - 4) * (1 - 0.28 * g);
+        ctx.fillStyle = `rgba(118,26,98,${(0.55 + 0.3 * g).toFixed(2)})`;
+        ctx.strokeStyle = 'rgba(70,14,60,0.6)';
+        ctx.lineWidth = lw(v, 1.2, 0.6);
+        const blobs = c.two && g > 0.7 && c.len > 260 ? [[-0.5, 0.46], [0.5, 0.46]] : [[c.px * g, 1]];
+        for (const [off, scale] of blobs) {
+          const bx = c.cx + off * (c.len / 2 - 4) * (blobs.length > 1 ? 1 : 0.5), by = c.cy + c.py * g * (c.hgt / 2 - ry);
+          const w = rx * scale;
+          // it leaves the end walls first and rounds up as it shrinks
+          ctx.beginPath();
+          ctx.roundRect(bx - w, by - ry, w * 2, ry * 2, Math.min(w, ry) * (0.55 + 0.45 * g));
+          ctx.fill();
+          ctx.stroke();
+        }
+      });
+    };
+
+    const things = [];
+    if (red) {
+      const c0 = Math.cos(rot), s0 = Math.sin(rot);
+      for (const row of rows) for (const c of row.cells) {
+        things.push({ id: things.length, x: ox + c.cx * c0 - c.cy * s0, y: oy + c.cx * s0 + c.cy * c0, r: c.hgt / 2, hw: c.len / 2, hh: c.hgt / 2, rot, cls: conc > c.thr ? 'plasmolysed' : 'turgid', z: 0 });
+      }
+    }
+
     const outline = patch.outline().map(([x, y]) => [ox + x * Math.cos(rot) - y * Math.sin(rot), oy + x * Math.sin(rot) + y * Math.cos(rot)]);
 
     return {
       spot: [ox, oy],
-      targets: { specimen: { x: ox, y: oy, r: 1700 } },
+      targets: { specimen: { x: ox, y: oy, r: 1700 }, count: { x: ox, y: oy, r: 0 } },
+      things: red ? things : undefined,
       planes: [{ z: 0, thick: 14 }],
       focusZ: 0,
       tilt: { a: (r() * 2 - 1) * 0.0022, b: (r() * 2 - 1) * 0.0022 },
       layers: [
         ...glass(r, { bubbles: opts.bubbles ?? 5, near: { x: ox, y: oy, spread: 3600 } }).filter((l) => l.id !== 'dust-top'),
+        ...(red ? [{ id: 'sap', z: 0, thick: 16, draw: sap }] : []),
         { id: 'walls', z: 0, thick: 14, draw: walls },
-        { id: 'nuclei-low', z: -5, thick: 3, draw: nuclei(0) },
-        { id: 'nuclei-high', z: 5, thick: 3, draw: nuclei(1) },
+        ...(red ? [] : [{ id: 'nuclei-low', z: -5, thick: 3, draw: nuclei(0) }, { id: 'nuclei-high', z: 5, thick: 3, draw: nuclei(1) }]),
         ...glass(rng(seed + 1), { bubbles: 0 }).filter((l) => l.id === 'dust-top'),
       ],
       map(ctx) {
@@ -172,4 +225,16 @@ export default {
       },
     };
   },
+};
+
+export default epidermis;
+
+/** The purple outer epidermis of a red onion, mounted in sucrose solution: the plasmolysis slide. */
+export const redOnion = {
+  id: 'red-onion',
+  name: tr('Red onion epidermis', '紫洋蔥表皮細胞'),
+  note: tr('In 0.5 M sucrose: over half the cells plasmolysed', '泡在 0.5 M 蔗糖溶液中：過半細胞質壁分離'),
+  swatch: '#8e3a6c',
+  /** @param {number} seed @param {{conc?: number, bubbles?: number}} [opts] */
+  make: (seed, opts = {}) => epidermis.make(seed, { conc: 0.5, bubbles: 3, ...opts, red: true }),
 };

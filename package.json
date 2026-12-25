@@ -12,9 +12,10 @@
     "validate": "node scripts/validate.mjs",
     "playthrough": "node scripts/playthrough.mjs",
     "i18n": "node scripts/i18n.mjs",
-    "test": "npm run index && npm run check && npm run optics && npm run validate && npm run i18n",
+    "test": "npm run index && npm run check && npm run optics && npm run validate && npm run balance && npm run i18n",
     "e2e": "node scripts/playthrough.mjs && node scripts/scope-touch.mjs",
-    "shot": "node scripts/shot.mjs"
+    "shot": "node scripts/shot.mjs",
+    "balance": "node scripts/balance.mjs"
   },
   "devDependencies": {
     "typescript": "^5.6.0"

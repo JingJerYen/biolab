@@ -15,7 +15,10 @@ The full schema with comments is `src/types.d.ts`. Working examples:
 | `experiments/hs/using-the-microscope.js` | `place` a slide on the stage, `scope` steps with a `view` task, questions between looks |
 | `experiments/hs/onion-epidermis.js` | making a wet mount on a `slide`, staining it, how the preparation changes what is seen |
 | `experiments/adv/mitosis-root-tip.js` | `scope` steps with `label` and `count` tasks, a calculation from the count |
+| `experiments/adv/plasmolysis-red-onion.js` | the same slide in three solutions (`opts` + `keep`), a helper that generates repeated steps |
 | `experiments/hs/food-tests.js` | a bench practical: test tubes, a water bath, colour changes |
+| `experiments/adv/osmosis-potato.js` | weighing, a table of results, a graph with a fitted line |
+| `experiments/adv/catalase-ph.js` | a gas syringe, timed runs with a live trace, a particle view |
 
 After adding a file run:
 
@@ -193,7 +196,9 @@ Built-in tools: `stirrer`, `glass-rod`, `splint-lit` (test for hydrogen: squeaky
 relights), `lighter`, `loop` (flame-test wire), `tongs`, `litmus-red`, `litmus-blue`, `ph-paper` (set
 `toolColor` on the step for the colour the paper turns), `stopper`, `lid`, `spatula`, `dropper`, `pipette`,
 `syringe`, `capillary`, `filter-paper`, `ice`, `pencil`, `uv-lamp`, `magnet`, `cloth`, `sandpaper`,
-`wash-bottle`, `stopwatch`, `thermometer`, `hairdryer`, `scissors`, `funnel`. A custom tool
+`wash-bottle`, `stopwatch`, `thermometer`, `hairdryer`, `scissors`, `funnel`, `tweezers`, `cylinder`.
+For making slides: `coverslip`, `needle` (mounted needle), `scalpel`, `swab`, `thumb` (a paper towel pressed
+down with the thumb, for a squash). A custom tool
 `{ id, name, icon }` borrows the animation of a built-in one.
 
 ## Steps
@@ -461,6 +466,7 @@ Two kinds of apparatus belong to microscopy:
 | kind | notes |
 |---|---|
 | `microscope` | A compound microscope. A `slide` is `place`d on it. State `on` 0/1 is the lamp. Clicking it puts the student's eye to the eyepiece at any time. |
+| `tile` | A white tile to lay slides on. `props: { slots: 1 }`; a slide with `on: 'tile'` lies on it. |
 | `slide` | A glass slide lying on the bench; it can be dragged. State: `level` + `color` the drop of mounting liquid, `solid` + `solidColor` the specimen, `lid` 0..1 the coverslip coming down, `blush` + `blushColor` stain drawn under the coverslip. Reagents are `add`ed to it and tools `use`d on it like any vessel. |
 
 The bench `slide` is only a picture. What is seen down the microscope comes from a **slide module** in
@@ -477,6 +483,10 @@ The bench `slide` is only a picture. What is seen down the microscope comes from
 The same slide stays on the stage, with the objective, focus and position as the student left them, until a
 step names another `slide` or other `opts`. `opts` says how this slide was prepared and each module documents
 its own (`{ stain: 'none' }` for an onion epidermis in plain water).
+
+New `opts` normally mean a new slide: another specimen, and the stage lowered to start again. Add `keep: true`
+when the slide on the stage has only been treated where it lies (stain or sucrose drawn under the coverslip):
+the same cells are then seen before and after, and the student stays where they were.
 
 The student works the real controls: coarse and fine focus under one thumb, the stage under the other, four
 objectives, lamp, iris, immersion oil. A row of lights under the instruction shows which conditions are met.
@@ -507,6 +517,8 @@ layer that must be sharp, when the slide has several), `iris: [lo, hi]`, `sharp:
 |---|---|---|---|---|
 | `letter-e` | | `specimen`, `e` | | `ink`, `paper-low`, `paper-mid`, `paper-high` |
 | `onion-epidermis` | `stain: 'iodine' \| 'none'`, `bubbles` | `specimen` | | `walls`, `nuclei-low`, `nuclei-high` |
+| `red-onion` | `conc` (mol/L of sucrose around the cells) | `specimen` | `turgid`, `plasmolysed` | `sap`, `walls` |
+| `cheek-cells` | `stain: 'methylene' \| 'none'` | `specimen`, `cells` | `cell` | `cells`, `cells-high` |
 | `onion-root-tip` | | `specimen`, `tip`, `meristem`, `elongation`, `metaphase` | `interphase`, `prophase`, `metaphase`, `anaphase`, `telophase` | `cells-low`, `cells-high` |
 
 A new specimen is a new module: see `src/slides/common.js` for the shared pieces and `onion-root-tip.js` for

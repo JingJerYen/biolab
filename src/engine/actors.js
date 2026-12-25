@@ -745,6 +745,65 @@ function toolGlyph(g, tool, x, y) {
         g.strokeRect(dx - 6, dy - 6, 12, 12);
       }
       break;
+    case 'coverslip':
+      // a thin square of glass held by its edges, tilted as it is lowered
+      g.rotate(-0.45);
+      g.fillStyle = 'rgba(214,236,250,0.28)';
+      g.strokeStyle = 'rgba(236,248,255,0.95)';
+      g.lineWidth = 1.4;
+      g.fillRect(-16, -3, 32, 5);
+      g.strokeRect(-16, -3, 32, 5);
+      break;
+    case 'needle':
+      g.strokeStyle = '#c9a06a';
+      g.lineWidth = 5;
+      g.beginPath();
+      g.moveTo(46, -50);
+      g.lineTo(16, -18);
+      g.stroke();
+      g.strokeStyle = '#d7e0e8';
+      g.lineWidth = 1.6;
+      g.beginPath();
+      g.moveTo(16, -18);
+      g.lineTo(0, 0);
+      g.stroke();
+      break;
+    case 'scalpel':
+      g.strokeStyle = '#8e99a6';
+      g.lineWidth = 5;
+      g.beginPath();
+      g.moveTo(44, -48);
+      g.lineTo(14, -16);
+      g.stroke();
+      g.fillStyle = '#dfe7ee';
+      g.beginPath();
+      g.moveTo(16, -18);
+      g.lineTo(-2, 2);
+      g.lineTo(8, -4);
+      g.closePath();
+      g.fill();
+      break;
+    case 'swab':
+      g.strokeStyle = '#e9e2d0';
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(42, -46);
+      g.lineTo(4, -4);
+      g.stroke();
+      g.fillStyle = '#fbfbf6';
+      g.beginPath();
+      g.ellipse(2, -2, 6, 4.5, -0.8, 0, 7);
+      g.fill();
+      break;
+    case 'thumb':
+      // a folded paper towel pressed down on the coverslip
+      g.fillStyle = '#f1efe6';
+      rr(g, -22, -8, 44, 10, 3);
+      g.fill();
+      g.fillStyle = '#e7c3a6';
+      rr(g, -9, -30, 18, 24, 8);
+      g.fill();
+      break;
     case 'filter-paper':
       g.fillStyle = '#f4f2ea';
       g.beginPath();

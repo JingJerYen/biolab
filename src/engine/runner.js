@@ -20,6 +20,7 @@ export const TOOL_NAMES = {
   thermometer: tr('Thermometer', '溫度計'), hairdryer: tr('Hair dryer', '吹風機'), capillary: tr('Capillary tube', '毛細管'), 'glass-rod': tr('Glass rod', '玻璃棒'),
   scissors: tr('Scissors', '剪刀'), funnel: tr('Funnel', '漏斗'), syringe: tr('Syringe', '針筒'),
   cylinder: tr('Measuring cylinder', '量筒'), tweezers: tr('Tweezers', '鑷子'),
+  coverslip: tr('Coverslip', '蓋玻片'), needle: tr('Mounted needle', '解剖針'), scalpel: tr('Scalpel', '解剖刀'), swab: tr('Cotton swab', '棉花棒'), thumb: tr('Paper towel', '擦手紙'),
 };
 
 /** Glassware too narrow to pour a reagent bottle into. */
@@ -167,9 +168,11 @@ export class Runner {
     if (this.bench && this.bench.key === key) return this.bench;
     const def = slideById(a.slide);
     const scope = this.bench ? this.bench.scope : new Scope();
-    const seed = this.slideSeed++;
+    // treated in place, it is the same specimen under the same lens
+    const same = !!a.keep && !!this.bench && this.bench.def === def;
+    const seed = same ? this.bench.seed : this.slideSeed++;
     const prep = def.make(seed, opts);
-    scope.newSlide(prep.tilt);
+    if (!same) scope.newSlide(prep.tilt);
     // the same object is kept, so that an open eyepiece goes on looking at the right bench
     this.bench = Object.assign(this.bench || {}, { scope, def, seed, opts, prep, key });
     this.emit('slide', this.bench);
@@ -787,6 +790,7 @@ export class Runner {
         return { text: parts.join(' '), items: [a.item], shelf: null, eyepiece: true };
       }
       case 'timing':
+        if (a.auto) return { text: tr(`Press ${b('Start')} and watch the bench: the run stops by itself. ${a.prompt || ''}`, `按下${b('開始')}並觀察實驗桌，時間到會自動停止。${a.prompt || ''}`), items: [], shelf: null };
         return { text: tr(`Press ${b('Start')}, watch the bench closely, and press ${b('Stop')} the moment it happens. ${a.prompt}`, `按下${b('開始')}，仔細觀察實驗桌，變化一出現就立刻按${b('停止')}。${a.prompt}`), items: [], shelf: null };
       default:
         return { text: '', items: [], shelf: null };

@@ -108,7 +108,9 @@ export type ToolId =
   | 'litmus-red' | 'litmus-blue' | 'ph-paper' | 'stopper' | 'spatula' | 'dropper'
   | 'pipette' | 'filter-paper' | 'lid' | 'ice' | 'pencil' | 'uv-lamp' | 'magnet'
   | 'cloth' | 'sandpaper' | 'wash-bottle' | 'stopwatch' | 'thermometer' | 'hairdryer'
-  | 'capillary' | 'glass-rod' | 'scissors' | 'funnel' | 'syringe';
+  | 'capillary' | 'glass-rod' | 'scissors' | 'funnel' | 'syringe' | 'tweezers' | 'cylinder'
+  // biology: making a slide
+  | 'coverslip' | 'needle' | 'scalpel' | 'swab' | 'thumb';
 
 export interface ToolDef {
   id: string;
@@ -138,7 +140,7 @@ export type ItemKind =
   | 'column' | 'gasSyringe' | 'gasCollect' | 'piston' | 'paper' | 'topView'
   | 'meltingPoint'
   // biology
-  | 'microscope' | 'slide';
+  | 'microscope' | 'slide' | 'tile';
 
 export interface ItemDef {
   id: string;
@@ -225,8 +227,11 @@ export interface ItemState {
   mirror: number;
   /** 0/1 bung fitted. */
   stopper: number;
-  /** 0/1 lid fitted (crucible, calorimeter, gas jar). */
+  /** 0/1 lid fitted (crucible, calorimeter, gas jar); on a `slide`, 0–1 the coverslip coming down. */
   lid: number;
+  /** On a `slide`: 0–1 how far a stain has been drawn under the coverslip from one edge. */
+  blush: number;
+  blushColor: Color;
   // burners, heaters, power
   /** 0–1 flame height (burner, spiritBurner) or power (hotplate, mantle, powerSupply, buchner vacuum). */
   on: number;
@@ -351,6 +356,11 @@ export interface ScopeAction {
   slide: string;
   /** How this slide was prepared (stain, bubbles, treatment …). May follow the student's measurements. */
   opts?: Record<string, any> | ((v: Record<string, any>) => Record<string, any>);
+  /**
+   * The slide on the stage is the same piece of glass as before, treated in place (stain drawn under the
+   * coverslip): the specimen, the objective, the focus and the position all stay as they were.
+   */
+  keep?: boolean;
   task: ScopeTask;
 }
 

@@ -1938,6 +1938,33 @@ KINDS.microscope = {
   mouth: () => ({ x: -14, y: -122, w: 60 }),
 };
 
+/** A white tile: slides are laid out on it, and specimens are cut on it. `props.slots` places across it. */
+KINDS.tile = {
+  name: tr('white tile', '白瓷磚'), w: 250, h: 12, role: 'support', wrap: true,
+  back(g, it) {
+    const w = (it.props.slots || 2) * 112 + 16;
+    it.kindW = w;
+    g.fillStyle = '#cfd6dc';
+    rr(g, -w / 2, -6, w, 6, 2);
+    g.fill();
+    g.fillStyle = '#f4f6f7';
+    g.beginPath();
+    g.moveTo(-w / 2, -6);
+    g.lineTo(w / 2, -6);
+    g.lineTo(w / 2 + 10, -22);
+    g.lineTo(-w / 2 + 10, -22);
+    g.closePath();
+    g.fill();
+  },
+  draw() {},
+  slot(it, child) {
+    const n = it.props.slots || 2;
+    const kids = it.kids || [];
+    const idx = child.props.slot ?? Math.max(0, kids.indexOf(child));
+    return { x: ((idx - (n - 1) / 2) * 112 + 4) * it.sc, y: -9 * it.sc };
+  },
+};
+
 /**
  * A microscope slide lying on the bench, seen from a little above so that what is on it shows.
  * level + color: the drop of mounting liquid; solid + solidColor: the specimen;

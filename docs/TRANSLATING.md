@@ -13,28 +13,28 @@ tr('English text', '中文')
 strings. The page language is fixed when the page loads, so `tr` can be called anywhere: at the top of a
 module, inside a helper, inside a function that builds a sentence from data.
 
-`experiments/hs/acid-base-titration.js` is the reference translation.
+`experiments/hs/onion-epidermis.js` is the reference translation.
 
 ## The tool
 
 Wrapping strings by hand is slow and easy to get wrong. `scripts/tr-tool.mjs` does the mechanical part.
 
 ```bash
-node scripts/tr-tool.mjs extract experiments/hs/flame-tests.js
+node scripts/tr-tool.mjs extract experiments/hs/food-tests.js
 ```
 
-writes `shots/tr/flame-tests.strings.json`: a numbered list of every string in the file that might be
+writes `shots/tr/food-tests.strings.json`: a numbered list of every string in the file that might be
 prose, with its line and the field it belongs to.
 
 ```json
-{ "n": 3, "line": 16, "key": "title", "en": "Hold the loop in the edge of the blue flame" }
-{ "n": 5, "line": 24, "key": "observe", "en": "The flame turns **{0}**.", "exprs": ["colourName"] }
+{ "n": 3, "line": 16, "key": "title", "en": "Add 2 mL of Benedict's solution to the tube" }
+{ "n": 5, "line": 24, "key": "observe", "en": "The mixture turns **{0}**.", "exprs": ["colourName"] }
 ```
 
-Write the translations to `shots/tr/flame-tests.zh.json`, as one object from number to Chinese text:
+Write the translations to `shots/tr/food-tests.zh.json`, as one object from number to Chinese text:
 
 ```json
-{ "3": "把鎳鉻絲放在藍色火焰的邊緣", "5": "火焰變成**{0}**。", "6": null }
+{ "3": "在試管中加入 2 mL 本氏液", "5": "混合液變成**{0}**。", "6": null }
 ```
 
 - A template literal shows each `${...}` as `{0}`, `{1}`, ... Use the same placeholders in the Chinese,
@@ -43,7 +43,7 @@ Write the translations to `shots/tr/flame-tests.zh.json`, as one object from num
 - The list is generous. When in doubt whether something is shown to the student, look at the line.
 
 ```bash
-node scripts/tr-tool.mjs apply experiments/hs/flame-tests.js
+node scripts/tr-tool.mjs apply experiments/hs/food-tests.js
 ```
 
 rewrites each translated string in place as `tr(<the original literal>, '<中文>')` and adds the import. The
@@ -69,7 +69,7 @@ Everything the student can read:
 - text built by helper functions and template literals
 
 ```js
-title: tr(`Pick up a little ${salt} on the clean loop`, `用乾淨的鎳鉻絲沾取少量${salt}`),
+title: tr(`Add 2 drops of iodine solution to the ${food}`, `在${food}中加 2 滴碘液`),
 solution: (d) => tr(`Moles = ${n(d)} mol.`, `莫耳數 = ${n(d)} mol。`),
 ```
 
@@ -145,6 +145,54 @@ takes a screenshot in Chinese. Look at it: labels must fit, and nothing may show
 ## Glossary
 
 Use these terms so the whole catalog reads as one book.
+
+### Biology
+
+| English | 中文 |
+|---|---|
+| light microscope | 光學顯微鏡 |
+| eyepiece / objective | 目鏡 / 物鏡 |
+| nosepiece | 轉盤 |
+| coarse / fine focus | 粗調節輪 / 細調節輪 |
+| stage / stage clips | 載物台 / 玻片夾 |
+| iris diaphragm | 光圈 |
+| field of view / depth of field | 視野 / 景深 |
+| working distance | 工作距離 |
+| parfocal | 齊焦 |
+| immersion oil / lens tissue | 鏡油 / 拭鏡紙 |
+| slide / coverslip | 載玻片 / 蓋玻片 |
+| wet mount | 水埋玻片 |
+| smear / squash | 抹片 / 壓片 |
+| to draw a liquid under the coverslip (irrigate) | 引流 |
+| mounted needle / scalpel / tweezers | 解剖針 / 解剖刀 / 鑷子 |
+| stain | 染劑（名詞）、染色（動詞） |
+| iodine solution | 碘液 |
+| methylene blue | 亞甲藍液 |
+| aceto-carmine | 醋酸洋紅液 |
+| Benedict's solution | 本氏液 |
+| biuret reagent | 雙縮脲試劑 |
+| reducing sugar | 還原糖 |
+| starch / protein / lipid | 澱粉 / 蛋白質 / 脂質 |
+| emulsion | 乳化（乳濁液） |
+| cell wall / cell membrane | 細胞壁 / 細胞膜 |
+| cytoplasm / nucleus / nucleolus | 細胞質 / 細胞核 / 核仁 |
+| vacuole / cell sap | 液胞 / 細胞液 |
+| chloroplast / mitochondrion | 葉綠體 / 粒線體 |
+| epidermis / epithelium | 表皮 / 上皮 |
+| meristem | 分生組織（根尖：分生區） |
+| mitosis / mitotic index | 有絲分裂 / 有絲分裂指數 |
+| interphase, prophase, metaphase, anaphase, telophase | 間期、前期、中期、後期、末期 |
+| chromosome / chromatid | 染色體 / 染色分體 |
+| osmosis | 滲透作用 |
+| water potential / solute potential / pressure potential | 水勢 / 溶質勢 / 壓力勢 |
+| turgid / plasmolysis / deplasmolysis | 膨脹 / 質壁分離 / 質壁分離復原 |
+| protoplast | 原生質體 |
+| partially permeable | 選擇性通透 |
+| enzyme / substrate / active site | 酵素 / 受質 / 活化位 |
+| catalase / hydrogen peroxide | 過氧化氫酶 / 過氧化氫 |
+| denature | 變性 |
+| buffer | 緩衝溶液 |
+| water bath | 水浴 |
 
 ### Apparatus
 

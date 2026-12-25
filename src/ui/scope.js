@@ -90,8 +90,8 @@ export function openScope(root, saved = {}, host = {}) {
   const turret = h('div.turret', { role: 'group', 'aria-label': tr('Objectives', '物鏡') },
     OBJECTIVES.map((o, i) => h('button.obj', { type: 'button', style: `--band:${o.band}`, dataset: { obj: i }, onclick: () => swing(i) }, `${o.mag}×`)));
   const tip = h('p.tip', { role: 'status' });
-  const oilBtn = h('button.tool', { type: 'button', onclick: () => addOil() }, h('span', { html: ICON.oil }), tr('Oil', '滴鏡油'));
-  const wipeBtn = h('button.tool', { type: 'button', onclick: () => wipe() }, h('span', { html: ICON.wipe }), tr('Lens paper', '拭鏡紙'));
+  const oilBtn = h('button.tool', { type: 'button', title: tr('Immersion oil', '滴鏡油'), onclick: () => addOil() }, h('span', { html: ICON.oil }), h('span.lbl', null, tr('Oil', '滴鏡油')));
+  const wipeBtn = h('button.tool', { type: 'button', title: tr('Lens paper', '拭鏡紙'), onclick: () => wipe() }, h('span', { html: ICON.wipe }), h('span.lbl', null, tr('Lens paper', '拭鏡紙')));
   const map = /** @type {HTMLCanvasElement} */ (h('canvas'));
   const stage = h('div.pad', { role: 'img', 'aria-label': tr('Stage: drag to move the slide', '載物台：拖曳來移動玻片') }, map, h('span.cap', null, tr('Stage', '載物台')));
 
@@ -230,6 +230,7 @@ export function openScope(root, saved = {}, host = {}) {
     chooser.hidden = true;
     stage.hidden = false;
     doneBtn.hidden = !t || t.kind !== 'count';
+    tools.classList.toggle('tight', !doneBtn.hidden);
     hintBtn.hidden = !t || !host.onHint;
     screen.classList.toggle('tasked', !!t);
     invalidate();

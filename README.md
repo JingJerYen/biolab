@@ -5,7 +5,24 @@ English · [繁體中文](README.zh-TW.md)
 A virtual biology lab that runs in the browser, for rehearsing a practical before doing it for real.
 It is the sister of [ChemLab](https://github.com/JingJerYen/chemlab) and is built the same way.
 
-BioLab starts with the instrument everything else in a biology lab depends on: the light microscope.
+Each experiment is a bench to work at: reagents and tools on the shelves, steps to carry out, hints when
+stuck, a score, and a notebook that fills in as you go. Practicals that end at the microscope really end
+there: the slide you made goes on the stage and you have to find, focus, identify and count.
+
+## Experiments
+
+| Experiment | Level | What you do |
+|---|---|---|
+| Using the light microscope | High school | Find a printed letter e on 4×, follow it up to 40×, see how the image is turned round |
+| Onion epidermis: a wet mount | High school | Peel, mount under a coverslip, draw iodine through, find the nuclei |
+| Human cheek cells | High school | Swab, stain with methylene blue, compare an animal cell with a plant cell |
+| Food tests | High school | Iodine, Benedict's, biuret and the emulsion test, then an unknown food |
+| Plasmolysis in red onion cells | Advanced | Draw sucrose under the coverslip, count the plasmolysed cells, bring them back with water |
+| Mitosis in an onion root tip | Advanced | Acid, stain and squash; name every stage; count a field for the mitotic index |
+| Osmosis in potato tissue | Advanced | Weigh cylinders before and after, plot the change, read off the isotonic point |
+| The effect of pH on the activity of catalase | Advanced | Collect oxygen in a gas syringe at three pH values and compare initial rates |
+
+Writing a new one is a matter of describing it: see [docs/AUTHORING.md](docs/AUTHORING.md).
 
 ## The microscope
 
@@ -22,6 +39,8 @@ with both hands.
 
 Scanning a slide is a two-handed job: the right thumb moves the stage while the left thumb keeps the image
 sharp, because no slide lies perfectly flat. **Swap hands** in the slide box puts the knobs on the right.
+
+The microscope can also be opened on its own from the home page, with a box of ready-made slides.
 
 What behaves as it does on a student microscope:
 
@@ -47,7 +66,9 @@ moved across without limit, and the program knows what is on it.
 | Slide | What it is for |
 |---|---|
 | Letter e | The first exercise: inversion, and how thick paper is |
-| Onion epidermis | Cell walls and nuclei at different depths, air bubbles |
+| Onion epidermis | Cell walls and nuclei at different depths, air bubbles; stained or not |
+| Cheek cells | Thin, folded animal cells with a dark nucleus, and mouth bacteria |
+| Red onion epidermis | Purple protoplasts that shrink from the wall as the sucrose gets stronger |
 | Onion root tip | Finding the meristem, then telling the stages of mitosis apart |
 
 ## Run it locally
@@ -69,16 +90,19 @@ for the stage and <kbd>1</kbd> to <kbd>4</kbd> for the objectives.
 npm test
 ```
 
-type-checks the code and checks the optics model (depth of field, working distances, lighting, oil).
+regenerates the catalog, type-checks the code, checks the optics model (depth of field, working distances,
+lighting, oil), validates every experiment (references, colours, answers, and that each microscope task can
+be done on the slide it names), balances the equations and checks that every text has both languages.
 
 ```bash
-node scripts/touch.mjs
+npm run e2e
 ```
 
-works the microscope on an emulated phone with real touch events, two fingers at once (needs Playwright).
+plays every experiment from start to finish in a headless browser, then works the microscope on an emulated
+phone with real touch events, two fingers at once (needs Playwright).
 
 ```bash
-node scripts/shot.mjs
+node scripts/scope-shot.mjs
 ```
 
 saves a screenshot of each slide under each objective to `shots/`.
@@ -87,16 +111,19 @@ saves a screenshot of each slide under each objective to `shots/`.
 
 ```
 index.html              entry page
-css/app.css             all styling
-src/main.js             boot
+css/app.css             the catalog and the lab bench
+css/scope.css           the microscope screen
+experiments/            one file per experiment, by level (hs, adv, uni)
+src/main.js             boot and routes
 src/lang.js             language choice and tr()
+src/engine/             the bench: apparatus, scene, the runner that checks each step, skills, particle view
 src/scope/optics.js     the microscope as numbers: focus, blur, light, collisions (no drawing)
 src/scope/render.js     the field of view: one canvas per layer of the slide
-src/scope/sideview.js   the objective and the slide seen from the side
-src/scope/controls.js   knob, stage pad and lever
+src/scope/tasks.js      what a step asks for at the eyepiece: a view, cells to name, cells to count
 src/slides/             one file per slide, and the glass they share
-src/ui/scope.js         the microscope screen
-scripts/                dev server and tests
+src/ui/                 catalog, lab screen, microscope screen
+scripts/                dev server, checks and screenshot tools
+docs/                   how to write and translate an experiment
 ```
 
 Every piece of text is written as `tr('English', '中文')`, as in ChemLab.

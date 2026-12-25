@@ -1,5 +1,5 @@
 // Screenshots of the microscope on an emulated phone, for looking at a change.
-// Run with `node scripts/shot.mjs [slide-id]`; the pictures go to shots/.
+// Run with `node scripts/scope-shot.mjs [slide-id]`; the pictures go to shots/.
 import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
 process.env.PORT = '0';
@@ -16,7 +16,7 @@ const ctx = await browser.newContext({ ...devices['iPhone 13 landscape'] });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('pageerror', String(e.stack || e)));
 page.on('console', (m) => m.type() === 'error' && console.log('console', m.text()));
-await page.goto(`${base}/?lang=${lang}`);
+await page.goto(`${base}/?lang=${lang}#microscope`);
 await page.waitForFunction(() => /** @type {any} */ (window).biolab);
 
 /** Put the microscope in a known state: a slide, an objective, in focus on a named spot. */
@@ -47,7 +47,7 @@ const where = (slide) => page.evaluate((slide) => {
 }, slide);
 
 if (!only) await snap('start');
-for (const slide of ['letter-e', 'onion-epidermis', 'onion-root-tip']) {
+for (const slide of ['letter-e', 'onion-epidermis', 'cheek-cells', 'red-onion', 'onion-root-tip']) {
   if (only && only !== slide) continue;
   const at = await page.evaluate((slide) => {
     const s = /** @type {any} */ (window).biolab.screen;
