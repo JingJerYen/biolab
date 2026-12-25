@@ -1,5 +1,5 @@
-// Screenshot helper: node scripts/shot.mjs <experiment-id|home> [step] [--play n] [--bench | --micro] [--out file.png] [--w 1440] [--h 900] [--intro] [--dark]
-// --play n performs the next n steps (animated) after fast-forwarding; --bench captures only the bench canvas, --micro only the particle view.
+// Screenshot helper: node scripts/shot.mjs <experiment-id|home> [step] [--play n] [--bench] [--out file.png] [--w 1440] [--h 900] [--intro] [--dark]
+// --play n performs the next n steps (animated) after fast-forwarding; --bench captures only the bench canvas.
 // Opens the app headlessly, jumps to the given step (0-based) and saves a PNG.
 import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';
@@ -33,7 +33,6 @@ const h = Number(flag('h', 900));
 const play = Number(flag('play', 0));
 const intro = has('intro');
 const benchOnly = has('bench');
-const microOnly = has('micro');
 const dark = has('dark');
 const [id = 'home', stepArg = '0'] = args;
 const step = Number(stepArg);
@@ -69,8 +68,7 @@ if (id !== 'home') {
 await page.waitForTimeout(900);
 const file = resolve(out || `shots/${id}-${step}.png`);
 await mkdir(dirname(file), { recursive: true });
-if (microOnly && id !== 'home') await page.locator('section.micro').screenshot({ path: file });
-else if (benchOnly && id !== 'home') await page.locator('canvas.bench').screenshot({ path: file });
+if (benchOnly && id !== 'home') await page.locator('canvas.bench').screenshot({ path: file });
 else await page.screenshot({ path: file });
 console.log(file);
 if (errors.length) console.log('ERRORS:\n' + errors.join('\n'));

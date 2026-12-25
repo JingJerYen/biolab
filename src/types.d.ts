@@ -53,8 +53,6 @@ export interface Experiment {
   scene: ItemDef[];
   /** Sliders shown under the bench (voltage, temperature, volume …). */
   controls?: ControlDef[];
-  /** Molecular view shown when the lab opens. */
-  micro?: MicroDef;
   steps: Step[];
   /** Feedback rules that apply at every step (see WrongRule). */
   wrong?: WrongRule[];
@@ -321,10 +319,6 @@ export interface Step {
   equation?: string | string[];
   /** Why it happened, one or two sentences. */
   explain?: string;
-  /** Replace the molecular view when this step completes. */
-  micro?: MicroDef;
-  /** Add particles to the current molecular view. */
-  microAdd?: Record<string, number>;
   /** Values written to the data table. */
   record?: StepRecord[];
   /** Show or replace the notebook graph. */
@@ -607,47 +601,3 @@ export interface ControlApi {
   get(control: string): number;
 }
 
-/* ------------------------------------------------------------------ molecular view */
-
-export interface MicroDef {
-  /** One sentence under the view. */
-  caption?: string;
-  species: Record<string, SpeciesDef>;
-  /** Free-moving particles to start with. */
-  init: Record<string, number>;
-  /**
-   * Solid blocks: particles that sit in a lattice until a rule consumes them. `alt` alternates a second
-   * species in a checkerboard (an ionic lattice). Several blocks on the same side stack up.
-   */
-  lattice?: { species: string; alt?: string; rows?: number; cols?: number; at?: 'bottom' | 'left' | 'right' }[];
-  rules?: MicroRule[];
-  /** Species that settle and pile up (precipitates). */
-  sink?: string[];
-  /** Species that float up and leave (gases). */
-  rise?: string[];
-  /** 0.3–3, feel of temperature (default 1). */
-  speed?: number;
-  /** 'water' draws faint solvent, 'gas' leaves the box empty (default 'water'). */
-  medium?: 'water' | 'gas' | 'none';
-}
-
-export interface SpeciesDef {
-  /** Formula syntax: 'H^+', 'SO4^2-', 'H2O'. */
-  label: string;
-  color: Color;
-  /** Radius in px (default 12). */
-  r?: number;
-}
-
-export interface MicroRule {
-  a: string;
-  /** Omit for a spontaneous change (use `rate`). */
-  b?: string;
-  /** A third reactant consumed with a and b (for 2:1 stoichiometry). */
-  also?: string;
-  out: string[];
-  /** Probability per collision (default 1). */
-  p?: number;
-  /** For rules without b: events per particle per second. */
-  rate?: number;
-}

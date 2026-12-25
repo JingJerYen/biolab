@@ -64,7 +64,7 @@ Everything the student can read:
 - questions: `prompt`, every option, every feedback string, `solution`
 - recorded data: `label`, `recordAs`, and worded values (`value: tr('stays orange', '仍為橙色')`)
 - graphs and traces: `title`, `xLabel`, `yLabel`, series `name`
-- `micro.caption`, slider `label`s, `wrong[].say`
+- slider `label`s, `wrong[].say`
 - word equations and words inside equations
 - text built by helper functions and template literals
 
@@ -111,7 +111,6 @@ If a short label really is the same in both languages, say so, so the checker kn
 - A half-width space between Chinese and Latin letters or digits: 「加入 25.0 mL 鹽酸」, 「pH 約為 8」.
 - Numbers, units, formulae and variable names as in the English.
 - Bench labels are drawn small under the apparatus. Keep them short: six characters or fewer where possible.
-- Particle labels sit inside small circles. Formulae stay; a worded label gets one to three characters.
 - Safety text must be unambiguous. Never soften a warning.
 
 ## Checks
@@ -378,7 +377,6 @@ Use these terms so the whole catalog reads as one book.
 | ionic equation | 離子反應式 |
 | spectator ion | 旁觀離子 |
 | limiting reagent | 限量試劑 |
-| particle view | 粒子示意圖 |
 | click | 點一下 |
 | pipette filler | 安全吸球 |
 | meniscus | 彎月面 |

@@ -50,7 +50,7 @@ const total = await page.evaluate(async ({ final, level, ids }) => {
     grid.append(cell);
     try {
       const sc = new Scene(cv, { interactive: false, headroom: 40 });
-      const r = new Runner(exp, sc, null);
+      const r = new Runner(exp, sc);
       const at = final ? exp.steps.length : Math.min(exp.steps.length - 1, exp.cover ?? Math.round(exp.steps.length * 0.6));
       r.start(Math.min(at, exp.steps.length - 1));
       if (final) r.fastForward?.(exp.steps.length);

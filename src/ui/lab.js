@@ -1,8 +1,7 @@
 // @ts-check
-// The lab screen: procedure on the left, bench and shelf in the middle, particle view and notebook on the right.
+// The lab screen: procedure on the left, bench and shelf in the middle, notebook on the right.
 import { $, h, mount } from './dom.js';
 import { Scene } from '../engine/scene.js';
-import { Micro } from '../engine/micro.js';
 import { CARRIES, Runner } from '../engine/runner.js';
 import { fmtHTML, rich, zh } from '../engine/chem.js';
 import { css } from '../engine/color.js';
@@ -51,7 +50,6 @@ export function openLab(root, exp, opts) {
 
   /* ------------------------------------------------------------ skeleton */
   const bench = /** @type {HTMLCanvasElement} */ (h('canvas.bench', { 'aria-label': tr('Lab bench', '實驗桌') }));
-  const microCv = /** @type {HTMLCanvasElement} */ (h('canvas.micro-cv', { 'aria-label': tr('Particle view', '粒子示意圖') }));
   const graphCv = /** @type {HTMLCanvasElement} */ (h('canvas.graph-cv'));
   const el = {
     procHead: h('div.proc-head'),
@@ -67,8 +65,6 @@ export function openLab(root, exp, opts) {
     railTool: h('div.rail.rail-tool', { role: 'group', 'aria-label': tr('Tool rack', '工具架') }),
     hand: h('div.inhand', { hidden: true }),
     guide: h('div.guide', { hidden: true, 'aria-live': 'polite' }),
-    legend: h('div.legend'),
-    caption: h('p.micro-caption'),
     tabs: h('div.tabs', { role: 'tablist' }),
     tabBody: h('div.tab-body'),
     overlay: h('div.overlay', { hidden: true }),
@@ -100,9 +96,6 @@ export function openLab(root, exp, opts) {
       h('div.bench-zone', null, mount(el.shelf, el.railChem, h('div.bench-wrap', null, bench, el.benchList, el.obs, el.hand, el.guide, el.toast, el.coach), el.railTool)),
       el.dock),
     h('aside.side', null,
-      h('section.micro', null,
-        h('div.panel-title', { html: icon('atom', 15) + `<span>${tr('Particle view', '粒子示意圖')}</span>` }),
-        microCv, el.legend, el.caption),
       h('section.book', null, el.tabs, el.tabBody)));
 
   /* On a phone the bench is worked in landscape; held upright, the screen only asks to be turned. */
@@ -189,13 +182,12 @@ export function openLab(root, exp, opts) {
   };
   roomy();
   compact.addEventListener('change', roomy);
-  const micro = new Micro(microCv);
   /** @type {Runner} */
   let runner;
 
   /* ------------------------------------------------------------ boot */
   function boot(at = 0) {
-    runner = new Runner(exp, scene, micro, { mode: ui.mode, handsOn: store.handsOn });
+    runner = new Runner(exp, scene, { mode: ui.mode, handsOn: store.handsOn });
     // texts on this screen that quote a measurement follow what this run really measured
     setLive(() => runner.values);
     runner
@@ -297,11 +289,9 @@ export function openLab(root, exp, opts) {
       }
       runner.perform(a);
     };
-    micro.onCounts = renderLegend;
     scene.ambient = true;
     runner.start(at);
     scene.start();
-    micro.start();
     renderShelf();
     renderScore();
     renderTabs();
@@ -309,7 +299,6 @@ export function openLab(root, exp, opts) {
     renderMode();
     renderSound();
     renderHand();
-    el.caption.innerHTML = rich(exp.micro?.caption || tr('Each dot is a particle. Watch what collides and what forms.', '每個圓點代表一個粒子。觀察哪些粒子互相碰撞，又生成了什麼。'));
   }
 
   /* ------------------------------------------------------------ at the microscope */
@@ -1081,18 +1070,6 @@ export function openLab(root, exp, opts) {
     }
   }
 
-  /* ------------------------------------------------------------ particle view legend */
-  function renderLegend(counts) {
-    const def = micro.def;
-    if (!def) {
-      mount(el.legend);
-      return;
-    }
-    mount(el.legend, Object.entries(def.species).filter(([k]) => counts[k]).map(([k, sp]) =>
-      h('span.sp', null, h('i', { style: { background: css(sp.color) } }), h('span', { html: fmtHTML(sp.label) }), h('b', null, String(counts[k])))));
-    if (def.caption) el.caption.innerHTML = rich(def.caption);
-  }
-
   /* ------------------------------------------------------------ notebook */
   const TABS = [['notebook', tr('Notebook', '筆記')], ['data', tr('Data', '數據')], ['graph', tr('Graph', '圖表')], ['theory', tr('Theory', '原理')]];
 
@@ -1154,8 +1131,7 @@ export function openLab(root, exp, opts) {
           tip('drop', tr('Add a chemical or use a tool', '加入藥品或使用工具'), tr('Drag it from the shelf onto the apparatus. Or click it, then click the apparatus.', '把它從架上拖到器材上。也可以先點它，再點器材。')),
           tip('hand', tr('Work the apparatus', '操作器材'), tr('Click taps, burners, balances and meters. Drag glassware to move it or to pour from it.', '活栓、本生燈、天平和儀表，點一下就能操作。玻璃器材可以拖曳：移到別處，或把裡面的東西倒出來。')),
           tip('star', tr('Your hands do the work', '親手操作'), tr('Pouring, dropping, weighing, stirring and heating are controlled by you and graded: pour too fast and it splashes, add too much and the sample is spoiled. In a titration, swirl the flask as you add. The hand button at the top switches this off.', '倒液、滴加、秤量、攪拌和加熱都由你控制，並且計入評分：倒太快會濺出來，加太多樣品就報廢。滴定時要邊加邊搖晃錐形瓶。頂端的手形按鈕可以關閉這個模式。')),
-          tip('bulb', tr('Stuck?', '卡住了嗎？'), tr('Ask for a hint: a pink ring shows where to look. Hints cost a few marks, mistakes cost more.', '可以要提示：粉紅色的框線會標出該看的地方。用提示會扣幾分，做錯扣得更多。')),
-          tip('atom', tr('Watch the particles', '觀察粒子'), tr('The particle view shows what the atoms and ions are doing at each step.', '粒子示意圖會顯示每個步驟中，原子和離子發生了什麼變化。'))),
+          tip('bulb', tr('Stuck?', '卡住了嗎？'), tr('Ask for a hint: a pink ring shows where to look. Hints cost a few marks, mistakes cost more.', '可以要提示：粉紅色的框線會標出該看的地方。用提示會扣幾分，做錯扣得更多。'))),
         h('button.btn.primary', { type: 'button', onclick: close }, tr('Got it', '知道了'))));
     el.coach.hidden = false;
     /** @type {HTMLElement | null} */ ($('button', el.coach))?.focus();
@@ -1351,7 +1327,6 @@ export function openLab(root, exp, opts) {
       closeEye();
       endSession();
       scene.destroy();
-      micro.destroy();
     },
   };
 }

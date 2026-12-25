@@ -41,18 +41,6 @@ function follow(on, set, fn, times) {
   return out;
 }
 
-const SPECIES = {
-  s: { label: 'H2O2', color: '#5fb6f2', r: 12 },
-  w: { label: 'H2O', color: '#dfefff', r: 8 },
-  o2: { label: 'O2', color: '#ff6b5e', r: 10 },
-  e: { label: tr('enzyme', '酵素'), color: '#2f9e62', r: 19 },
-  ex: { label: tr('inactive', '失活'), color: '#8b929c', r: 19 },
-};
-/** Two hydrogen peroxide molecules are dealt with at one active site; the enzyme comes out unchanged. */
-const RULES = [{ a: 's', b: 'e', also: 's', out: ['e', 'w', 'w', 'o2'] }];
-/** @param {string} caption @param {Record<string, number>} init @returns {import('../../src/types').MicroDef} */
-const view = (caption, init) => ({ caption, species: SPECIES, init, rules: RULES, rise: ['o2'] });
-
 /**
  * @typedef {object} Run
  * @property {number} pH
@@ -63,9 +51,7 @@ const view = (caption, init) => ({ caption, species: SPECIES, init, rules: RULES
  * @property {string} color colour of its trace
  * @property {number} fizz bubbling at the start, 0..1
  * @property {[number, number]} froth foam when the bung goes in and at the end of the run
- * @property {Record<string, number>} enzymes what the particle view shows of the enzyme at this pH
  * @property {string} bufferDetail
- * @property {string} enzymeCaption
  * @property {string} mixObserve
  * @property {string} logPrompt
  * @property {string} logObserve
@@ -76,14 +62,9 @@ const view = (caption, init) => ({ caption, species: SPECIES, init, rules: RULES
 const RUNS = [
   {
     pH: 4, flask: 'f4', tube: 't4', buffer: 'buf4', v30: 6, color: '#d9534f', fizz: 0.12, froth: [0, 0],
-    enzymes: { e: 1, ex: 5 },
     bufferDetail: tr(
       'Read the bottom of the meniscus at eye level. This buffer is a mixture of ethanoic acid and sodium ethanoate: it holds the mixture at pH 4 whatever is added next.',
       '視線與液面齊平，讀取彎月面的最低點。這種緩衝溶液是乙酸和乙酸鈉的混合液：不論接下來加入什麼，它都能讓混合液維持在 pH 4。',
-    ),
-    enzymeCaption: tr(
-      'Catalase at pH 4. The extra `H^+` ions have changed the charges on R groups in the active site of most molecules (grey): hydrogen peroxide can no longer bind to them.',
-      'pH 4 時的過氧化氫酶。多出來的 `H^+` 離子改變了大多數分子活化位中 R 基的電荷（灰色）：過氧化氫無法再與它們結合。',
     ),
     mixObserve: tr('Only a few small bubbles appear in the liquid.', '液體中只出現少數幾個小氣泡。'),
     logPrompt: tr('Logging the syringe volume at pH 4. Watch how slowly the plunger moves.', '正在記錄 pH 4 的針筒體積。注意活塞移動得多慢。'),
@@ -98,14 +79,9 @@ const RUNS = [
   },
   {
     pH: 7, flask: 'f7', tube: 't7', buffer: 'buf7', v30: 38, color: '#2e9e5b', fizz: 0.95, froth: [0.25, 0.6],
-    enzymes: { e: 6 },
     bufferDetail: tr(
       'A phosphate buffer this time. Use the same measuring cylinder, rinsed, and exactly the same volume as before.',
       '這次用的是磷酸鹽緩衝溶液。使用同一支沖洗過的量筒，體積要和上次完全相同。',
-    ),
-    enzymeCaption: tr(
-      'Catalase at pH 7. The R groups in the active site carry the right charges, so every enzyme molecule (green) can bind hydrogen peroxide.',
-      'pH 7 時的過氧化氫酶。活化位中的 R 基帶有正確的電荷，所以每個酵素分子（綠色）都能與過氧化氫結合。',
     ),
     mixObserve: tr('The mixture fizzes at once and a layer of froth starts to build on the liquid.', '混合液立刻冒泡，液面上開始堆起一層泡沫。'),
     logPrompt: tr('Logging the syringe volume at pH 7. Compare the new curve with the first one as it grows.', '正在記錄 pH 7 的針筒體積。新的曲線畫出來時，把它和第一條比較看看。'),
@@ -120,14 +96,9 @@ const RUNS = [
   },
   {
     pH: 10, flask: 'f10', tube: 't10', buffer: 'buf10', v30: 12, color: '#5b6fd6', fizz: 0.24, froth: [0.03, 0.14],
-    enzymes: { e: 2, ex: 4 },
     bufferDetail: tr(
       'The last buffer is a mixture of sodium carbonate and sodium hydrogencarbonate. It is alkaline: rinse any splash off your skin.',
       '最後一種緩衝溶液是碳酸鈉和碳酸氫鈉的混合液。它呈鹼性：皮膚被濺到時要沖洗乾淨。',
-    ),
-    enzymeCaption: tr(
-      'Catalase at pH 10. With so few `H^+` ions, other R groups have lost theirs, and the active site of most molecules (grey) has the wrong charges again.',
-      'pH 10 時的過氧化氫酶。`H^+` 離子太少，另一些 R 基因而失去了 `H^+`，大多數分子（灰色）的活化位又帶著錯誤的電荷。',
     ),
     mixObserve: tr('A steady stream of small bubbles rises, with a little froth.', '小氣泡穩定地往上冒，並帶有少許泡沫。'),
     logPrompt: tr('Logging the syringe volume at pH 10. Where does this curve lie compared with the other two?', '正在記錄 pH 10 的針筒體積。這條曲線和另外兩條相比，落在哪裡？'),
@@ -167,7 +138,6 @@ function run(r, prev) {
       action: { type: 'add', reagent: r.buffer, to: flask, amount: '10 mL' },
       effects: [{ on: flask, set: { level: 0.12, color: C.water }, over: 0.9 }],
       observe: tr(`The pH ${pH} flask holds 10 mL of colourless buffer.`, `pH ${pH} 錐形瓶中有 10 mL 無色的緩衝溶液。`),
-      micro: view(tr(`The pH ${pH} flask: buffer only, waiting for the enzyme.`, `pH ${pH} 錐形瓶：只有緩衝溶液，等著加入酵素。`), {}),
       wrong: [
         ...others.map((o) => ({ if: `add:${o.buffer}>${flask}`, say: tr(`This flask is labelled pH ${pH}. It takes the buffer of the same pH.`, `這個錐形瓶標的是 pH ${pH}，要裝相同 pH 的緩衝溶液。`) })),
         { if: `add:${r.buffer}>*`, say: tr(`Put the pH ${pH} buffer in the flask labelled pH ${pH}.`, `pH ${pH} 緩衝溶液要倒進標著 pH ${pH} 的錐形瓶。`) },
@@ -194,7 +164,6 @@ function run(r, prev) {
         { on: flask, set: { stir: 0 }, over: 0.5, delay: 1.6 },
       ],
       observe: tr('The buffer turns faintly cloudy and cream-coloured. Nothing else happens yet.', '緩衝溶液變得略微混濁，呈淡乳黃色。目前沒有其他變化。'),
-      micro: view(r.enzymeCaption, r.enzymes),
       wrong: [
         { if: 'add:h2o2>*', say: tr('Not yet. The moment hydrogen peroxide meets the enzyme the reaction starts, so it goes in last, when everything else is ready.', '還不行。過氧化氫一碰到酵素，反應就開始了，所以要等其他東西都準備好，最後才加。') },
         { if: 'add:extract>*', say: tr(`The extract goes into the pH ${pH} flask, the one that already holds its buffer.`, `萃取液要加進 pH ${pH} 錐形瓶，也就是已經裝好緩衝溶液的那一個。`) },
@@ -228,7 +197,6 @@ function run(r, prev) {
       ],
       observe: r.mixObserve,
       equation: '2H2O2(aq) -> 2H2O(l) + O2(g)',
-      microAdd: { s: 16 },
       settle: 1.3,
       wrong: [{ if: 'add:h2o2>*', say: tr(`The hydrogen peroxide goes into the pH ${pH} flask, the one that holds buffer and extract.`, `過氧化氫要加進 pH ${pH} 錐形瓶，也就是已經裝有緩衝溶液和萃取液的那一個。`) }],
     },
@@ -346,7 +314,6 @@ export default defineExperiment({
     { id: 't7', kind: 'tube', props: { from: 'f7', to: 'syringe' }, state: { visible: 0 } },
     { id: 't10', kind: 'tube', props: { from: 'f10', to: 'syringe' }, state: { visible: 0 } },
   ],
-  micro: view(tr('The particle view follows the mixture in the flask you are working on.', '粒子示意圖顯示的是你正在操作的錐形瓶中的混合液。'), {}),
   steps: [
     ...run(ACID, null),
     {

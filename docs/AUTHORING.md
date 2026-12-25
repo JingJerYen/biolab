@@ -18,7 +18,7 @@ The full schema with comments is `src/types.d.ts`. Working examples:
 | `experiments/adv/plasmolysis-red-onion.js` | the same slide in three solutions (`opts` + `keep`), a helper that generates repeated steps |
 | `experiments/hs/food-tests.js` | a bench practical: test tubes, a water bath, colour changes |
 | `experiments/adv/osmosis-potato.js` | weighing, a table of results, a graph with a fitted line |
-| `experiments/adv/catalase-ph.js` | a gas syringe, timed runs with a live trace, a particle view |
+| `experiments/adv/catalase-ph.js` | a gas syringe, timed runs with a live trace |
 
 After adding a file run:
 
@@ -50,7 +50,6 @@ export default defineExperiment({
   safety: ['…'],
   ppe: ['goggles', 'coat'],       // what the student must pick in the pre-lab briefing
   reagents: [ … ], tools: [ … ], scene: [ … ],
-  micro: { … },                   // particle view (optional: leave it out when particles explain nothing)
   steps: [ … ],
   wrong: [ … ],                   // feedback for predictable mistakes, any step
   summary: ['takeaway', 'takeaway'],
@@ -218,7 +217,6 @@ Each step has one `action` the student must perform, then `effects` that play, t
   observe: 'A pale blue gelatinous precipitate forms.',
   equation: 'Cu^2+(aq) + 2OH^-(aq) -> Cu(OH)2(s)',
   explain: 'Copper(II) hydroxide is insoluble.',
-  microAdd: { oh: 8 },
   wrong: [{ if: 'add:nh3>tube1', say: 'Ammonia is used in the next part. Use sodium hydroxide here.' }],
 }
 ```
@@ -429,35 +427,6 @@ controls: [{ id: 'voltage', label: 'Voltage', min: 0, max: 12, step: 1, value: 0
   apply: (v, api) => { api.set('psu', { reading: v.toFixed(1), on: v > 0 ? 1 : 0 }); api.set('cell', { bubbles: v / 12 }); } }],
 // a step: { title: 'Set the supply to 6 V', action: { type: 'set', control: 'voltage', value: 6 } }
 ```
-
-## The particle view
-
-A small box of labelled particles that follows the chemistry. Keep it to 20 to 40 particles and 2 to 5 species.
-
-```js
-micro: {
-  caption: 'Zinc atoms give electrons to `Cu^2+` ions.',
-  species: {
-    cu: { label: 'Cu^2+', color: '#3f8cff', r: 11 },
-    zn: { label: 'Zn', color: '#9ea7b2', r: 12 },
-    zn2: { label: 'Zn^2+', color: '#cfd8e2', r: 10 },
-    cu0: { label: 'Cu', color: '#c0703a', r: 12 },
-  },
-  init: { cu: 10 },                                   // free particles
-  lattice: [{ species: 'zn', rows: 2, cols: 7 }],     // a solid block (at: 'bottom' | 'left' | 'right'); add alt: 'cl' for an ionic checkerboard
-  rules: [{ a: 'cu', b: 'zn', out: ['cu0', 'zn2'] }], // on collision; `also` consumes a third particle; `p` = probability
-  sink: ['cu0'],                                      // species that settle (precipitates, deposits)
-  rise: [],                                           // species that float away (gases)
-  medium: 'water',                                    // 'water' | 'gas' | 'none'
-  speed: 1,
-},
-```
-
-* `step.microAdd: { oh: 8 }` drops more particles in when a step completes (adding a reagent).
-* `step.micro: { … }` replaces the whole view (a new stage of the experiment).
-* A rule without `b` is spontaneous: `{ a: 'n2o4', out: ['no2', 'no2'], rate: 0.3 }` (events per particle per second).
-  Pair forward and reverse rules to show a dynamic equilibrium.
-* Spectator ions make a good teaching point: include them and let them stay unreacted.
 
 ## At the microscope
 

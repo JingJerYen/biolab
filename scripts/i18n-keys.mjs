@@ -12,8 +12,6 @@ export const SKIP_KEYS = new Set(['as', 'skill',
   'slide', 'opts', 'layer', 'cls', 'need',
   // drawing data
   'icon', 'sfx', 'solid', 'solidKind', 'metal', 'medium', 'ease', 'by', 'side', 'shape', 'color', 'flame', 'gas', 'liquid',
-  // particle view
-  'species', 'alt', 'sink', 'rise', 'a', 'b', 'also', 'out',
 ]);
 
 export const COLOR = /^(#[0-9a-f]{3,8}|rgba?\(.*\))$/i;

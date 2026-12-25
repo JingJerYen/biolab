@@ -72,25 +72,6 @@ const toBath = (id, title, rest) => ({
   ...rest,
 });
 
-/**
- * Particle view of Benedict's test: a reducing sugar turns two copper(II) ions into copper(I) oxide.
- * @param {string} caption @param {number} p @param {number} speed
- * @returns {import('../../src/types').MicroDef}
- */
-const benedictView = (caption, p, speed) => ({
-  caption,
-  speed,
-  species: {
-    cu: { label: 'Cu^2+', color: '#3f8cff', r: 10 },
-    rs: { label: tr('glucose', '葡萄糖'), color: '#f2d27a', r: 15 },
-    ox: { label: tr('oxidised', '已氧化'), color: '#ff9d8a', r: 15 },
-    cu2o: { label: 'Cu2O', color: BRICK, r: 13 },
-  },
-  init: { cu: 12, rs: 7 },
-  rules: [{ a: 'rs', b: 'cu', also: 'cu', out: ['ox', 'cu2o'], p }],
-  sink: ['cu2o'],
-});
-
 // Which tubes each reagent belongs in. Anything else is a mix-up worth a specific message.
 const USES = [
   { reagent: 'iodine', tubes: ['tS', 'tX1'], say: tr('Iodine solution is the test for starch. It belongs in the starch tube and in tube 1 of food X, nowhere else.', '碘液是用來檢測澱粉的，只加在澱粉試管和 X1 試管，不加在別處。') },
@@ -161,16 +142,6 @@ export default defineExperiment({
     tube('tWb', 'rackX', 4, tr('second water tube', '第二支水試管'), tr('Water', '水'), { level: TWO_ML, color: C.water }),
     { id: 'rackX', kind: 'rack', x: 790, label: tr('Food sample X', '食物樣品 X'), props: { slots: 5, labelRow: 2 } },
   ],
-  micro: {
-    caption: tr('The starch tube: long, coiled starch molecules in water, before any iodine is added.', '澱粉試管：水中有長而捲曲的澱粉分子，還沒有加入碘液。'),
-    species: {
-      st: { label: tr('starch', '澱粉'), color: '#e6dfc4', r: 17 },
-      i3: { label: 'I3^-', color: '#c98a2e', r: 10 },
-      cx: { label: tr('complex', '複合物'), color: '#262a5c', r: 18 },
-    },
-    init: { st: 7 },
-    rules: [{ a: 'st', b: 'i3', out: ['cx'] }],
-  },
   steps: [
     {
       title: tr('Add 2 drops of iodine solution to the starch tube', '在澱粉試管中滴入 2 滴碘液'),
@@ -180,7 +151,6 @@ export default defineExperiment({
       effects: [{ on: 'tS', set: { level: 0.22, color: C.blueBlack }, over: 1.2 }, ...flick('tS', 0.4)],
       observe: tr('The yellow-brown drops turn **blue-black** the moment they meet the starch.', '黃褐色的碘液一碰到澱粉，立刻變成**藍黑色**。'),
       explain: tr('Iodine solution contains `I3^-` ions. They slip inside the coiled chains of starch (amylose), and the trapped iodine absorbs light so strongly that it looks blue-black.', '碘液含有 `I3^-` 離子。它們會鑽進澱粉（直鏈澱粉）的螺旋鏈內部，被包住的碘強烈吸收光線，看起來就是藍黑色。'),
-      microAdd: { i3: 10 },
       record: [{ label: tr('Starch + iodine', '澱粉 + 碘液'), value: tr('blue-black', '藍黑色') }],
     },
     {
@@ -197,7 +167,6 @@ export default defineExperiment({
       hints: [tr('The reagent for reducing sugars is a clear blue solution that contains copper(II) ions.', '檢測還原糖的試劑是含有銅離子的澄清藍色溶液。')],
       observe: tr('A clear **blue** mixture. Nothing more happens in the cold.', '澄清的**藍色**混合液。不加熱時沒有其他變化。'),
       explain: tr('The blue is `Cu^2+`, which citrate ions keep dissolved in the alkaline reagent. Its reaction with a reducing sugar is far too slow to see until the mixture is heated.', '藍色來自 `Cu^2+`，檸檬酸根離子讓它在鹼性的試劑中保持溶解。它與還原糖的反應在不加熱時慢得看不出來。'),
-      micro: benedictView(tr('The glucose tube, cold: blue `Cu^2+` ions and glucose molecules collide, but hardly any collision has enough energy to react.', '葡萄糖試管，未加熱：藍色的 `Cu^2+` 與葡萄糖分子互相碰撞，但幾乎沒有一次碰撞的能量足以發生反應。'), 0.003, 0.6),
     }),
     addBenedict('tW', tr("Add 2 mL of Benedict's solution to the control tube", '在對照試管中加入 2 mL 本氏液'), C.benedict, {
       detail: tr('This tube holds 2 mL of deionised water in place of a sample. Treat it **exactly** like the others: the same volume of reagent, the same bath, the same time.', '這支試管裝的是 2 mL 去離子水，不是樣品。它的處理方式要和其他試管**完全相同**：同樣體積的試劑、同一個水浴、同樣的時間。'),
@@ -236,7 +205,6 @@ export default defineExperiment({
       observe: tr('Glucose: blue, then green, yellow, orange and finally a **brick-red** precipitate. X: opaque green, then yellow, then **orange**. Control: still clear **blue**.', '葡萄糖：由藍色依序變成綠色、黃色、橙色，最後產生**磚紅色**沉澱。X：先變成不透明的綠色，再變黃色，最後是**橙色**。對照組：仍是澄清的**藍色**。'),
       equation: 'RCHO + 2Cu^2+ + 5OH^- -> RCOO^- + Cu2O(s) + 3H2O',
       explain: tr('A reducing sugar has a free aldehyde group (`RCHO`) that reduces blue `Cu^2+` to copper(I), which leaves the solution as insoluble brick-red copper(I) oxide, `Cu2O`. The more reducing sugar there is, the more precipitate forms and the further the colour runs from green towards brick-red. Kept to the same volumes, temperature and time, the test is therefore **semi-quantitative**.', '還原糖具有游離的醛基（`RCHO`），能把藍色的 `Cu^2+` 還原成亞銅，亞銅以不溶於水的磚紅色氧化亞銅 `Cu2O` 沉澱出來。還原糖越多，生成的沉澱就越多，顏色也從綠色一路變向磚紅色。只要體積、溫度和時間都相同，這個檢測就具有**半定量**的意義。'),
-      micro: benedictView(tr('The glucose tube, hot: each glucose molecule reduces two `Cu^2+` ions. The copper(I) formed drops out as solid `Cu2O`, and the blue fades as `Cu^2+` is used up.', '葡萄糖試管，加熱：每個葡萄糖分子還原兩個 `Cu^2+`。生成的亞銅以固體 `Cu2O` 析出；`Cu^2+` 被消耗，藍色也隨之消失。'), 0.6, 1.5),
       record: [
         { label: tr("Glucose + Benedict's", '葡萄糖 + 本氏液'), value: tr('brick-red precipitate', '磚紅色沉澱') },
         { label: tr("Water + Benedict's (control)", '水 + 本氏液（對照組）'), value: tr('stays blue', '仍為藍色') },
@@ -285,16 +253,6 @@ export default defineExperiment({
       ],
       observe: tr('Each blue drop turns **lilac** as it mixes in, and the tube ends up **purple**.', '每一滴藍色液體混入後都變成**淡紫色**，最後整支試管呈**紫色**。'),
       explain: tr('In alkaline solution `Cu^2+` ions form a violet complex with the nitrogen atoms of neighbouring **peptide bonds**. Every protein gives it. Free amino acids, which have no peptide bond, do not.', '在鹼性溶液中，`Cu^2+` 與相鄰**肽鍵**上的氮原子形成紫色的錯合物。所有蛋白質都有這個反應；游離的胺基酸沒有肽鍵，所以不會變色。'),
-      micro: {
-        caption: tr('The albumen tube: in alkali each `Cu^2+` ion bonds to nitrogen atoms of the peptide bonds along a protein chain. The complex is violet.', '蛋白液試管：在鹼性環境中，每個 `Cu^2+` 與蛋白質鏈上肽鍵的氮原子結合，形成紫色的錯合物。'),
-        species: {
-          pr: { label: tr('protein', '蛋白質'), color: '#dccfa6', r: 17 },
-          cu: { label: 'Cu^2+', color: '#3f8cff', r: 10 },
-          cx: { label: tr('complex', '錯合物'), color: '#8a5cc4', r: 18 },
-        },
-        init: { pr: 7, cu: 5 },
-        rules: [{ a: 'pr', b: 'cu', out: ['cx'] }],
-      },
       record: [{ label: tr('Albumen + biuret test', '蛋白液 + 雙縮脲試驗'), value: tr('purple', '紫色') }],
     },
     {
@@ -336,15 +294,6 @@ export default defineExperiment({
       ],
       observe: tr('A **cloudy white emulsion** forms at once.', '立刻形成**白色混濁的乳濁液**。'),
       explain: tr('Ethanol mixes with water, but the lipid cannot stay dissolved once water is there. It comes out as microscopic droplets that scatter light, which is why the liquid looks milky.', '乙醇能與水互溶，但有水存在時脂質就無法繼續溶解，於是析出成極小的油滴。這些油滴會散射光線，所以液體看起來像牛奶一樣白。'),
-      micro: {
-        caption: tr('The first water tube: once the ethanol is diluted with water, the lipid molecules can no longer stay dissolved. They gather into tiny droplets, which scatter light.', '第一支水試管：乙醇被水稀釋後，脂質分子無法繼續溶解，於是聚集成極小的油滴，油滴會散射光線。'),
-        species: {
-          lip: { label: tr('lipid', '脂質'), color: '#e8c454', r: 9 },
-          drop: { label: tr('droplet', '油滴'), color: '#f3e7b0', r: 19 },
-        },
-        init: { lip: 27 },
-        rules: [{ a: 'lip', b: 'lip', also: 'lip', out: ['drop'], p: 0.5 }],
-      },
       record: [{ label: tr('Oil + ethanol, into water', '油 + 乙醇，倒入水中'), value: tr('cloudy white emulsion', '白色混濁的乳濁液') }],
     },
     {

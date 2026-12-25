@@ -148,31 +148,7 @@ function check(exp, file) {
       else if (!('shake' in e)) err(`${where}: unknown effect ${JSON.stringify(e)}`);
     }
   };
-  const microOk = (m, where) => {
-    if (!m) return null;
-    const sp = m.species || {};
-    for (const [k, v] of Object.entries(sp)) {
-      if (!str(v.label)) err(`${where}: species ${k} has no label`);
-      color(v.color, `${where} species ${k}`);
-    }
-    const known = (k, w) => { if (!sp[k]) err(`${where}: ${w} uses unknown species "${k}"`); };
-    for (const k of Object.keys(m.init || {})) known(k, 'init');
-    for (const l of m.lattice || []) {
-      known(l.species, 'lattice');
-      if (l.alt) known(l.alt, 'lattice alt');
-    }
-    for (const k of m.sink || []) known(k, 'sink');
-    for (const k of m.rise || []) known(k, 'rise');
-    for (const r of m.rules || []) {
-      known(r.a, 'rule');
-      if (r.b) known(r.b, 'rule');
-      else if (!(r.rate > 0)) err(`${where}: a rule without b needs rate`);
-      if (r.also) known(r.also, 'rule');
-      for (const o of r.out || []) known(o, 'rule out');
-    }
-    return m;
-  };
-  let micro = microOk(exp.micro, 'micro');
+  if (/** @type {any} */ (exp).micro) err('BioLab has no particle view: remove `micro`');
   const rulesOk = (rules, where) => {
     for (const r of rules || []) {
       if (!str(r.say)) err(`${where}: wrong rule without say`);
@@ -341,11 +317,7 @@ function check(exp, file) {
       if (!Array.isArray(s.points) || s.points.some((p) => !Array.isArray(p) || p.length !== 2 || !p.every(Number.isFinite))) err(`${w}: graph series has bad points`);
       if (s.color) color(s.color, `${w} graph series`);
     }
-    if (st.micro) micro = microOk(st.micro, `${w} micro`);
-    if (st.microAdd) {
-      if (!micro) err(`${w}: microAdd without a molecular view`);
-      else for (const k of Object.keys(st.microAdd)) if (!micro.species[k]) err(`${w}: microAdd uses unknown species "${k}"`);
-    }
+    if (/** @type {any} */ (st).micro || /** @type {any} */ (st).microAdd) err(`${w}: BioLab has no particle view (micro, microAdd)`);
     if (['add', 'use', 'tap', 'pour', 'place', 'wait', 'titrate', 'timing'].includes(a.type) && !st.observe && !(st.effects || []).length && a.type !== 'titrate') warn(`${w}: no effects and no observation`);
   });
   const acted = steps.filter((s) => !['choose', 'input'].includes(s.action?.type)).length;

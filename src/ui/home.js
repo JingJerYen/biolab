@@ -15,7 +15,7 @@ function renderThumb(canvas, exp) {
   const sc = new Scene(canvas, { interactive: false, headroom: 26 });
   sc.showLabels = false;
   try {
-    const r = new Runner(exp, sc, null);
+    const r = new Runner(exp, sc);
     const at = Math.min(exp.steps.length - 1, exp.cover ?? Math.round(exp.steps.length * 0.6));
     r.start(at);
     sc.draw();

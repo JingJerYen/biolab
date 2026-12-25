@@ -81,13 +81,11 @@ export class Runner {
   /**
    * @param {import('../types').Experiment} exp
    * @param {import('./scene.js').Scene} scene
-   * @param {import('./micro.js').Micro | null} micro
    * @param {{mode?: 'practice' | 'exam', handsOn?: boolean}} [opts]
    */
-  constructor(exp, scene, micro, opts = {}) {
+  constructor(exp, scene, opts = {}) {
     this.exp = exp;
     this.scene = scene;
-    this.micro = micro;
     this.mode = opts.mode || 'practice';
     /** Pouring, dropping, weighing and heating are done by hand and graded (off: one click does it). */
     this.handsOn = opts.handsOn !== false;
@@ -231,7 +229,6 @@ export class Runner {
   /** Load the scene and open the first step. */
   start(at = 0) {
     this.scene.load(this.exp.scene);
-    this.micro && this.micro.load(this.exp.micro);
     for (const c of this.exp.controls || []) c.apply && c.apply(c.value, this.controlApi(0));
     if (at > 0) this.fastForward(at);
     this.begin();
@@ -577,10 +574,6 @@ export class Runner {
     for (const r of st.record || []) this.record(r, true);
     if (st.record && st.record.length) this.emit('data', this.data);
     if (st.graph) this.setGraph(st.graph);
-    if (this.micro) {
-      if (st.micro) this.micro.load(st.micro);
-      if (st.microAdd) this.micro.add(st.microAdd);
-    }
     this.emit('stepdone', entry);
     this.index++;
     this.hintLevel = 0;
@@ -911,9 +904,6 @@ export class Runner {
   fastForward(n) {
     const sc = this.scene;
     sc.instant = true;
-    let micro = this.exp.micro || null;
-    /** @type {Record<string, number>[]} */
-    let adds = [];
     for (let i = 0; i < n && i < this.exp.steps.length; i++) {
       const st = this.exp.steps[i];
       const a = st.action;
@@ -945,20 +935,11 @@ export class Runner {
       this.applyEffects(st.effects);
       for (const r of st.record || []) this.record(r, true);
       if (st.graph) this.graph = st.graph;
-      if (st.micro) {
-        micro = st.micro;
-        adds = [];
-      }
-      if (st.microAdd) adds.push(st.microAdd);
       this.log.push({ index: i, title: st.title, observe: st.observe || '', equations: st.equation ? [].concat(/** @type {any} */ (st.equation)) : [], explain: st.explain || '', note: '' });
     }
     this.index = Math.min(n, this.exp.steps.length - 1);
     sc.instant = false;
     sc.settle(1.6);
-    if (this.micro) {
-      this.micro.load(micro);
-      for (const ad of adds) this.micro.add(ad, true);
-    }
     this.emit('data', this.data);
     if (this.graph) this.emit('graph', this.graph);
     this.emit('controls', this.controls);

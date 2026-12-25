@@ -116,7 +116,7 @@ css/scope.css           the microscope screen
 experiments/            one file per experiment, by level (hs, adv, uni)
 src/main.js             boot and routes
 src/lang.js             language choice and tr()
-src/engine/             the bench: apparatus, scene, the runner that checks each step, skills, particle view
+src/engine/             the bench: apparatus, scene, the runner that checks each step, skills
 src/scope/optics.js     the microscope as numbers: focus, blur, light, collisions (no drawing)
 src/scope/render.js     the field of view: one canvas per layer of the slide
 src/scope/tasks.js      what a step asks for at the eyepiece: a view, cells to name, cells to count
