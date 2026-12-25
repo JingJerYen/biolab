@@ -26,6 +26,9 @@
  * @property {{a: number, b: number}} tilt
  * @property {number} focusZ  the layer a student is meant to focus on
  * @property {number[]} spot  a place on the slide worth looking at
+ * @property {Record<string, {x: number, y: number, r: number}>} [targets]  named places an experiment can send the student to
+ * @property {{z: number, thick: number}[]} [planes]  the heights that count as "in focus" (default: focusZ)
+ * @property {import('../scope/tasks.js').Thing[]} [things]  what can be pointed at and counted
  * @property {(ctx: CanvasRenderingContext2D) => void} map  the specimen as the naked eye sees it
  */
 

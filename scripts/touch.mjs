@@ -1,4 +1,5 @@
-// Touch test: works the microscope on an emulated phone with real touch events, the way two thumbs do.
+// Touch test: plays the first experiment on an emulated phone using real touch events (tap to arm,
+// finger drag, press-and-hold), and checks that the page does not scroll sideways.
 // Run with `node scripts/touch.mjs`.
 import { createRequire } from 'node:module';
 process.env.PORT = '0';
@@ -10,6 +11,8 @@ const base = `http://localhost:${await ready}`;
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ ...devices['iPhone 13 landscape'] });
 const page = await ctx.newPage();
+// the step flow is tested one tap per step; scripts/skills.mjs covers the hands-on operations by touch
+await page.addInitScript(() => localStorage.getItem('biolab:v1') || localStorage.setItem('biolab:v1', JSON.stringify({ handsOn: false })));
 const cdp = await ctx.newCDPSession(page);
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e.stack || e)));
@@ -20,160 +23,143 @@ const check = (name, ok, note = '') => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${note ? `  (${note})` : ''}`);
   if (!ok) failed++;
 };
-// the screen is redrawn on the next frame, so wait for one before reading it
-const st = async () => (await frame(), raw());
-const raw = () => page.evaluate(() => {
-  const s = /** @type {any} */ (window).biolab.screen, sc = s.scope;
-  const look = sc.look(s.d);
-  return { obj: sc.obj, z: sc.z, x: sc.x, y: sc.y, lamp: sc.lamp, iris: sc.iris, oil: sc.oil, dirty: sc.dirty, touching: sc.touching, broken: !!sc.broken, blur: sc.blur(look, s.prep.focusZ), haze: look.extraBlur, off: sc.z - sc.focusFor(s.prep.focusZ), tip: document.querySelector('.tip').textContent };
-});
-const mid = async (sel) => {
-  const b = await page.locator(sel).boundingBox();
-  return { x: b.x + b.width / 2, y: b.y + b.height / 2, w: b.width, h: b.height };
+const state = () => page.evaluate(() => { const r = /** @type {any} */ (window).biolab.screen.runner; return { index: r.index, score: r.score, done: r.done }; });
+const settle = (i) => page.waitForFunction((i) => { const r = /** @type {any} */ (window).biolab.screen.runner; return r.index >= i || r.done; }, i, { timeout: 15000 });
+/** Centre of a bench item in viewport coordinates, scrolled into view first. */
+const pos = async (id) => {
+  await page.evaluate(() => /** @type {any} */ (window).biolab.screen.scene.cv.scrollIntoView({ block: 'center' }));
+  return page.evaluate((id) => {
+    const sc = /** @type {any} */ (window).biolab.screen.scene;
+    const b = sc.bbox(sc.item(id));
+    const r = sc.cv.getBoundingClientRect();
+    const [x0, y0, x1, y1] = sc.view;
+    return { x: r.left + (((b[0] + b[2]) / 2 - x0) / (x1 - x0)) * r.width, y: r.top + (((b[1] + b[3]) / 2 - y0) / (y1 - y0)) * r.height };
+  }, id);
 };
-const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p) => ({ x: p.x, y: p.y, id: p.id })) });
-/** One finger: press at a, slide by (dx, dy) in small steps, lift. */
-const swipe = async (a, dx, dy, steps = 12) => {
-  await touch('touchStart', [{ ...a, id: 1 }]);
-  for (let i = 1; i <= steps; i++) await touch('touchMove', [{ x: a.x + (dx * i) / steps, y: a.y + (dy * i) / steps, id: 1 }]);
+const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y), id: 1 })) });
+const tapChip = (id) => page.locator(`[data-chip="${id}"]`).tap();
+const tapItem = async (id) => { const p = await pos(id); await page.touchscreen.tap(p.x, p.y); };
+
+await page.goto(`${base}/#acid-base-titration`);
+await page.waitForSelector('.sheet.intro');
+for (const n of ['goggles', 'coat']) await page.locator('.ppe-item', { hasText: new RegExp(n, 'i') }).first().tap();
+await page.locator('text=Enter the lab').tap();
+await page.waitForSelector('.sheet.intro', { state: 'detached' });
+const coach = page.locator('.coach:not([hidden])');
+if (await coach.count()) await coach.locator('button').tap();
+
+// 1. tap the bottle, then tap the apparatus
+{
+  const rails = await page.evaluate(() => [...document.querySelectorAll('.rail')].filter((r) => r.offsetParent).map((r) => ({ w: r.getBoundingClientRect().width, cols: getComputedStyle(r.querySelector('.rail-items')).gridTemplateColumns.split(' ').length, pan: getComputedStyle(r.querySelector('.chip')).touchAction })));
+  const benchW = await page.evaluate(() => document.querySelector('canvas.bench').getBoundingClientRect().width / innerWidth);
+  check('each shelf is one narrow column that scrolls, and the bench keeps the width', rails.length > 0 && rails.every((r) => r.w <= 80 && r.cols === 1 && r.pan === 'pan-y') && benchW > 0.75, `${JSON.stringify(rails)} bench ${Math.round(benchW * 100)}%`);
+}
+await tapChip('naoh');
+await tapItem('burette');
+await settle(1);
+check('tap a bottle, then tap the apparatus', (await state()).index === 1);
+
+// 2. drag a bottle onto the apparatus with a finger
+{
+  // the pipette is taken from the rack and filled at the bottle with two taps, then carried over by finger
+  await tapChip('hcl');
+  await tapItem('flask');
+  await page.waitForTimeout(200);
+  check('the stock bottle is not tipped into the flask', (await state()).index === 1 && /吸量管|pipette/i.test(await page.evaluate(() => document.querySelector('.toast')?.textContent || '')));
+  await tapChip('hcl');
+  await tapChip('pipette');
+  await tapChip('hcl');
+  check('tap the pipette, tap the bottle: it is full and in the hand', /·/.test(await page.evaluate(() => document.querySelector('.inhand strong')?.textContent || '')));
+  const chip = page.locator('[data-chip="pipette"]');
+  await chip.scrollIntoViewIfNeeded();
+  const before = await page.evaluate(() => window.scrollY);
+  const c = await chip.boundingBox();
+  const start = { x: c.x + 24, y: c.y + 18 };
+  await touch('touchStart', [start]);
+  // the bench may be off-screen above the shelf: drag up towards it in steps, as a finger would
+  let p = await page.evaluate((id) => {
+    const sc = /** @type {any} */ (window).biolab.screen.scene;
+    const b = sc.bbox(sc.item(id));
+    const r = sc.cv.getBoundingClientRect();
+    const [x0, y0, x1, y1] = sc.view;
+    return { x: r.left + (((b[0] + b[2]) / 2 - x0) / (x1 - x0)) * r.width, y: r.top + (((b[1] + b[3]) / 2 - y0) / (y1 - y0)) * r.height };
+  }, 'flask');
+  for (let i = 1; i <= 12; i++) {
+    await touch('touchMove', [{ x: start.x + ((p.x - start.x) * i) / 12, y: start.y + ((p.y - start.y) * i) / 12 }]);
+    await page.waitForTimeout(16);
+  }
+  await page.waitForTimeout(80);
   await touch('touchEnd', []);
-};
-const frame = () => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-
-await page.goto(`${base}/?lang=en`);
-await page.waitForFunction(() => /** @type {any} */ (window).biolab);
-await page.evaluate(() => /** @type {any} */ (window).biolab.screen.load('onion-root-tip', 42));
-await frame();
-
-// the layout: two knobs under the left thumb, the stage under the right
-{
-  const fine = await mid('.wheel.fine'), coarse = await mid('.wheel.coarse'), stage = await mid('.pad'), field = await mid('.field');
-  const vw = page.viewportSize().width, vh = page.viewportSize().height;
-  check('the field is round and nearly as tall as the screen', Math.abs(field.w - field.h) < 1 && field.h > vh * 0.9, `${Math.round(field.w)} of ${vh}`);
-  check('focus knobs are left of the field, the stage is right of it', fine.x < coarse.x && coarse.x < field.x - field.w / 2 && stage.x > field.x + field.w / 2);
-  check('each control is big enough for a thumb', fine.w >= 44 && coarse.w >= 44 && fine.h > vh * 0.8 && stage.w >= 140 && stage.h >= 140, `fine ${Math.round(fine.w)}x${Math.round(fine.h)}, stage ${Math.round(stage.w)}x${Math.round(stage.h)}`);
-  check('nothing scrolls', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight));
+  await settle(2);
+  const after = await page.evaluate(() => window.scrollY);
+  check('drag the full pipette onto the flask with a finger', (await state()).index === 2, `flask on screen at y=${Math.round(p.y)}`);
+  check('the page does not scroll while a bottle is dragged', Math.abs(after - before) < 4, `scrolled ${after - before}px`);
 }
 
-// 1. coarse knob: roll up until the specimen is sharp
-{
-  const a = await mid('.wheel.coarse');
-  const before = await st();
-  let s = before, swipes = 0;
-  while (s.off < -400 && swipes < 12) { await swipe({ x: a.x, y: a.y + 110 }, 0, -Math.min(220, -s.off / 25 * 0.9)); swipes++; s = await st(); }
-  while (Math.abs(s.off) > 30 && swipes < 30) { await swipe({ x: a.x, y: a.y }, 0, s.off / 25, 4); swipes++; s = await st(); }
-  check('rolling the coarse knob up raises the stage into focus on 4x', before.off < -5000 && s.blur < 1, `${swipes} swipes, blur ${s.blur.toFixed(2)} px`);
-}
+await tapChip('dropper');
+await tapChip('phph');
+await tapItem('flask');
+await settle(3);
+check('indicator added by tapping', (await state()).index === 3);
 
-// 2. the stage: pushing the slide right brings what was to its left under the lens
-{
-  const a = await mid('.pad');
-  const before = await st();
-  await swipe(a, 60, 0);
-  const s = await st();
-  check('dragging the stage right moves the slide right', s.x < before.x - 300 && s.y === before.y, `${Math.round(before.x - s.x)} um`);
-  await swipe(a, -60, 0);
-}
+// 3. multiple choice by tap
+const right = await page.evaluate(() => /** @type {any} */ (window).biolab.screen.runner.step.action.answer);
+await page.locator('.options button').nth(right).tap();
+await settle(4);
+check('answer a question by tapping', (await state()).index === 4);
 
-// 3. find the specimen, 10x, 40x by tapping the nosepiece
+// 4. press and hold the burette tap
 {
-  await page.evaluate(() => { const s = /** @type {any} */ (window).biolab.screen; [s.scope.x, s.scope.y] = s.prep.spot; s.invalidate(); });
-  await page.locator('.obj[data-obj="1"]').tap();
-  let s = await st();
-  check('10x swings in and is nearly in focus already (parfocal)', s.obj === 1 && s.blur < 12, `blur ${s.blur.toFixed(1)} px`);
-  const f = await mid('.wheel.fine');
-  for (let i = 0; i < 20 && Math.abs(s.off) > 1; i++) { await swipe(f, 0, Math.max(-150, Math.min(150, s.off / 0.15)), 6); s = await st(); }
-  await page.locator('.obj[data-obj="2"]').tap();
-  await page.evaluate(() => { const sc = /** @type {any} */ (window).biolab.screen.scope; sc.lamp = 0.7; });
-  s = await st();
-  for (let i = 0; i < 20 && Math.abs(s.off) > 0.3; i++) { await swipe(f, 0, Math.max(-150, Math.min(150, s.off / 0.15)), 6); s = await st(); }
-  check('the fine knob brings 40x sharp', s.obj === 2 && s.blur < 0.7, `obj ${s.obj}, blur ${s.blur.toFixed(2)} px, off ${s.off.toFixed(2)} um, ${s.tip}`);
-}
-
-// 4. both thumbs at once: scan with the right while the left keeps the focus
-{
-  const f = await mid('.wheel.fine'), p = await mid('.pad');
-  const before = await st();
-  await touch('touchStart', [{ ...f, id: 1 }]);
-  await touch('touchStart', [{ ...f, id: 1 }, { ...p, id: 2 }]);
-  for (let i = 1; i <= 10; i++) await touch('touchMove', [{ x: f.x, y: f.y - i * 2, id: 1 }, { x: p.x + i * 4, y: p.y + i * 2, id: 2 }]);
-  const s = await st();
+  const fast = page.locator('.dock button:has-text("Hold: fast")');
+  await fast.scrollIntoViewIfNeeded();
+  const b = await fast.boundingBox();
+  const sess = () => page.evaluate(() => { const x = /** @type {any} */ (window).biolab.screen.runner.session; return { v: x.v, veq: x.veq }; });
+  await touch('touchStart', [{ x: b.x + 20, y: b.y + 20 }]);
+  await page.waitForFunction(() => { const x = /** @type {any} */ (window).biolab.screen.runner.session; return x.v > x.veq - 3; }, null, { timeout: 30000 });
   await touch('touchEnd', []);
-  check('two thumbs work two controls at the same time', s.z > before.z + 2 && s.x < before.x - 50 && s.y < before.y - 20, `z +${(s.z - before.z).toFixed(1)} um, x ${Math.round(s.x - before.x)} um`);
+  const held = await sess();
+  check('press and hold runs the burette', held.v > 5, `${held.v.toFixed(2)} mL delivered`);
+  for (let i = 0; i < 300; i++) {
+    const { v, veq } = await sess();
+    if (v >= veq) break;
+    await page.locator('.dock button:has-text("One drop")').tap();
+  }
+  await page.locator('.dock button:has-text("Record endpoint")').tap();
+  await settle(5);
+  check('endpoint recorded by touch', (await state()).index === 5);
 }
 
-// 4b. a button answers a second finger while the first is still on a knob
+// 4b. sideways phone: the bench is the whole screen
 {
-  const f = await mid('.wheel.fine'), b = await mid('.obj[data-obj="1"]');
-  await touch('touchStart', [{ ...f, id: 1 }]);
-  await touch('touchStart', [{ ...f, id: 1 }, { x: b.x, y: b.y, id: 2 }]);
-  // touchEnd names the fingers that lift
-  await touch('touchEnd', [{ x: b.x, y: b.y, id: 2 }]);
-  let s = await st();
-  await touch('touchEnd', []);
-  check('an objective can be tapped while the other thumb holds a knob', s.obj === 1);
-  await page.locator('.obj[data-obj="2"]').tap();
-  s = await st();
-  check('one tap is one change', s.obj === 2);
+  const fit = await page.evaluate(() => ({ h: document.documentElement.scrollHeight - innerHeight, bench: document.querySelector('canvas.bench').getBoundingClientRect().height, win: innerHeight, turn: getComputedStyle(document.querySelector('.rotate')).display }));
+  check('the lab fits the screen with nothing to scroll', fit.h <= 0 && fit.bench > fit.win * 0.8 && fit.turn === 'none', JSON.stringify(fit));
+  await page.locator('.drawer-btn').first().tap();
+  await page.waitForTimeout(350);
+  const open = await page.evaluate(() => { const r = document.querySelector('.proc').getBoundingClientRect(); return r.left >= 0 && r.width > 200 && document.querySelectorAll('.proc .step, .proc li').length > 0; });
+  check('the step list slides in over the bench', open);
+  await page.locator('.drawer-btn').first().tap();
+  await page.waitForTimeout(350);
+  check('and slides away again', await page.evaluate(() => document.querySelector('.proc').getBoundingClientRect().right <= 1));
+  check('going into the lab on a phone took the whole screen', await page.evaluate(() => !!document.fullscreenElement));
+  await page.evaluate(() => document.exitFullscreen().catch(() => {}));
+  await page.waitForTimeout(200);
+  // upright, the phone only asks to be turned
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(200);
+  const up = await page.evaluate(() => { const r = document.querySelector('.rotate'); const b = r.getBoundingClientRect(); return { shown: getComputedStyle(r).display !== 'none' && b.width >= innerWidth && b.height >= innerHeight, text: r.querySelector('h2').textContent }; });
+  check('held upright, the phone asks to be turned sideways', up.shown && /sideways/.test(up.text), up.text);
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.waitForTimeout(200);
 }
 
-// 5. the lamp lever follows the finger
-{
-  const l = await mid('.lever:nth-child(1)');
-  await swipe({ x: l.x, y: l.y }, 0, -l.h * 0.3);
-  const s = await st();
-  check('the lamp lever sets the brightness', s.lamp > 0.6, `lamp ${s.lamp.toFixed(2)}`);
-}
+// 5. layout
+const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+check('no sideways scrolling', overflow <= 1, `${overflow}px wider than the screen`);
+const small = await page.evaluate(() => [...document.querySelectorAll('button, [data-chip], .seg > *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.width < 36 || r.height < 36); }).map((e) => `${e.className || e.tagName}[${(e.textContent || "").trim().slice(0, 14)}] in .${e.parentElement.className} ${Math.round(e.getBoundingClientRect().width)}x${Math.round(e.getBoundingClientRect().height)}`));
+check('touch targets are at least 36 px', small.length === 0, small.slice(0, 8).join(', '));
+check('no console errors', errors.length === 0, errors.slice(0, 2).join(' | '));
 
-// 6. 100x without oil, then with it; going back to 40x through the oil smears that lens
-{
-  await page.locator('.obj[data-obj="3"]').tap();
-  let s = await st();
-  check('100x without oil is hazy and says why', s.obj === 3 && s.blur > 3 && /oil/i.test(s.tip), s.tip);
-  await page.locator('.tool').first().tap();
-  s = await st();
-  check('a drop of oil clears it', s.oil && s.haze === 0);
-  await page.locator('.obj[data-obj="2"]').tap();
-  s = await st();
-  check('the dry 40x lens picks up the oil', s.dirty && /lens paper/i.test(s.tip), s.tip);
-  await page.locator('.tool').nth(1).tap();
-  s = await st();
-  check('lens paper cleans it', !s.dirty);
-}
-
-// 7. the coarse knob on 40x: contact, then a cracked coverslip
-{
-  const a = await mid('.wheel.coarse');
-  await swipe({ x: a.x, y: a.y + 60 }, 0, -26, 13);
-  let s = await st();
-  check('the lens touches the coverslip after a few millimetres of coarse knob', s.touching && !s.broken, s.tip);
-  await swipe({ x: a.x, y: a.y + 60 }, 0, -40, 10);
-  s = await st();
-  check('rolling on cracks the coverslip', s.broken);
-  await page.waitForSelector('.overlay:not([hidden]) .card');
-  await page.locator('.overlay .btn.primary').tap();
-  s = await st();
-  check('a new slide starts on 4x with the stage down', !s.broken && s.obj === 0 && s.off < -5000);
-}
-
-// 8. a long objective will not swing in over a raised stage
-{
-  await page.evaluate(() => { const s = /** @type {any} */ (window).biolab.screen; s.scope.z = 1000; s.invalidate(); });
-  await page.locator('.obj[data-obj="2"]').tap();
-  const s = await st();
-  check('40x is refused when the slide is too close', s.obj === 0 && await page.locator('.toast:not([hidden])').count() === 1);
-}
-
-// 9. the slide box
-{
-  await page.locator('.slide-btn').tap();
-  await page.locator('.slide', { hasText: 'Letter e' }).tap();
-  const id = await page.evaluate(() => /** @type {any} */ (window).biolab.screen.slide.id);
-  check('the slide box changes the slide', id === 'letter-e');
-}
-
-check('nothing was logged to the console', errors.length === 0, errors.join(' | ').slice(0, 300));
 await browser.close();
 server.close();
-if (failed) { console.log(`${failed} failed`); process.exit(1); }
-console.log('all passed');
+console.log(failed ? `\n${failed} touch check(s) failed` : '\nAll touch checks passed');
+process.exit(failed ? 1 : 0);

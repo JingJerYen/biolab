@@ -13,7 +13,7 @@ export default {
   swatch: '#8d8574',
 
   /** @returns {import('./common.js').Prepared} */
-  make(seed) {
+  make(seed, opts = {}) {
     const r = rng(seed);
     const ox = (r() * 2 - 1) * 1500, oy = (r() * 2 - 1) * 1200, rot = (r() * 2 - 1) * 0.12;
     const fibres = (n) => Array.from({ length: n }, () => {
@@ -65,6 +65,10 @@ export default {
 
     return {
       spot: [ox + 620 * Math.cos(rot), oy + 620 * Math.sin(rot)],
+      targets: {
+        specimen: { x: ox, y: oy, r: 2200 },
+        e: { x: ox + 620 * Math.cos(rot), y: oy + 620 * Math.sin(rot), r: 380 },
+      },
       focusZ: 22,
       tilt: { a: (r() * 2 - 1) * 0.002, b: (r() * 2 - 1) * 0.002 },
       layers: [

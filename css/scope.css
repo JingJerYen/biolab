@@ -1,0 +1,214 @@
+/* The microscope. Identity: a stained slide under a dark instrument.
+   Layout: the round field in the middle, one thumb's controls on each side. One theme: the room is dark
+   so that the field is the brightest thing on the screen, as it is at a real eyepiece.
+   Everything here lives under .scope, so that it can sit on top of the lab screen. */
+
+.scope {
+  --stage: #0b1216;
+  --panel: #131d23;
+  --metal: #26333b;
+  --ink: #e6eef0;
+  --ink-2: #93a7b0;
+  --line: #2a3a44;
+  --accent: #3fd9b4;      /* malachite green, the stain */
+  --accent-ink: #06231c;
+  --ok: #58d68d;
+  --warn: #f2b45a;
+  --bad: #ff7a70;
+  --r: 10px;
+  color-scheme: dark;
+  position: fixed; inset: 0; z-index: 60; overflow: hidden; overscroll-behavior: none;
+  background: var(--stage); color: var(--ink);
+  font: 400 14px/1.45 var(--f-body);
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.scope h2, .scope p { margin: 0; }
+.scope button { font: inherit; color: inherit; cursor: pointer; }
+.scope canvas { display: block; }
+.scope :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+/* ------------------------------------------------------------------ the screen */
+
+.scope {
+  --d: 300px;
+  display: grid; grid-template-columns: minmax(0, 1fr) var(--d) minmax(0, 1fr);
+  touch-action: none;
+}
+.scope .panel { display: flex; gap: 8px; padding: 8px 10px; min-width: 0; min-height: 0; }
+.scope .right { flex-direction: column; align-items: stretch; }
+.scope .left { grid-area: 1 / 1; }
+.scope .eyepiece { grid-area: 1 / 2; }
+.scope .right { grid-area: 1 / 3; }
+/* for a left-hander the two sides change places, and the fine knob stays on the outside */
+.scope.mirror .left { grid-area: 1 / 3; flex-direction: row-reverse; }
+.scope.mirror .left .knobs { flex-direction: row-reverse; }
+.scope.mirror .right { grid-area: 1 / 1; }
+
+/* ------------------------------------------------------------------ the field */
+
+.scope .eyepiece { position: relative; display: grid; place-items: center; min-width: 0; }
+.scope .field {
+  position: relative; width: var(--d); height: var(--d);
+  border-radius: 50%; overflow: hidden; clip-path: circle(50%);
+  background: #000; isolation: isolate;
+}
+.scope .field > div { position: absolute; inset: 0; }
+.scope .field .light { background: #faf9f2; }
+.scope .field .light::after { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0) 55%, rgba(60, 50, 30, 0.16) 100%); }
+.scope .field .stack canvas { position: absolute; will-change: filter, opacity; }
+.scope .field .glare { background: #fff; opacity: 0; }
+.scope .field .dark { background: #000; opacity: 0; }
+.scope .field .rim { box-shadow: inset 0 0 0 2px #000, inset 0 0 22px 8px rgba(0, 0, 0, 0.55); border-radius: 50%; }
+.scope .field.swing .dark { animation: swing 0.34s ease-out; }
+@keyframes swing { 0%, 55% { opacity: 1; } }
+.scope .field.shake { animation: shake 0.5s; }
+@keyframes shake { 20% { transform: translate(-5px, 3px); } 40% { transform: translate(4px, -4px); } 60% { transform: translate(-3px, -2px); } 80% { transform: translate(2px, 3px); } }
+
+.scope .mag { position: absolute; left: 4px; top: 6px; display: grid; line-height: 1; pointer-events: none; }
+.scope .mag b { font: 800 24px/1 var(--f-display); letter-spacing: 0.02em; }
+.scope .mag span { margin-top: 3px; font: 500 9.5px/1 var(--f-mono); color: var(--ink-2); }
+
+.scope .toast {
+  position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 4;
+  max-width: min(92%, 340px); padding: 8px 14px; border-radius: 999px;
+  background: rgba(19, 29, 35, 0.94); border: 1px solid var(--line);
+  font-size: 13px; line-height: 1.35; text-align: center; pointer-events: none;
+}
+.scope .toast[data-level="bad"] { border-color: var(--bad); color: #ffd9d5; }
+.scope .toast[data-level="warn"] { border-color: var(--warn); color: #fde6bf; }
+
+/* ------------------------------------------------------------------ left: focus */
+
+.scope .knobs { flex: 1 1 0; display: flex; gap: 8px; min-width: 0; max-width: 176px; }
+.scope .wheel {
+  position: relative; flex: 1 1 0; min-width: 0; border-radius: 12px; overflow: hidden;
+  background: #151d22; box-shadow: inset 0 0 0 1px #000, 0 0 0 1px var(--line);
+  touch-action: none; cursor: ns-resize;
+}
+.scope .wheel .ribs { position: absolute; inset: -20px 0; }
+.scope .wheel.coarse .ribs { background: repeating-linear-gradient(to bottom, #56646d 0 3px, #2a353c 3px 9px); }
+.scope .wheel.fine .ribs { background: repeating-linear-gradient(to bottom, #6d7b84 0 1.5px, #2f3a41 1.5px 5px); }
+/* the knob is a cylinder: it falls away into shadow at the top and the bottom */
+.scope .wheel::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to bottom, rgba(5, 9, 12, 0.92), rgba(5, 9, 12, 0.25) 20%, rgba(255, 255, 255, 0.1) 50%, rgba(5, 9, 12, 0.25) 80%, rgba(5, 9, 12, 0.92));
+}
+.scope .wheel.held { box-shadow: inset 0 0 0 1px #000, 0 0 0 2px var(--accent); }
+.scope .wheel .cap, .scope .pad .cap {
+  position: absolute; left: 50%; transform: translateX(-50%); z-index: 1; pointer-events: none; white-space: nowrap;
+  padding: 2px 7px; border-radius: 999px; background: rgba(11, 18, 22, 0.86);
+  font: 600 11px/1.3 var(--f-mono); letter-spacing: 0.04em; color: var(--ink);
+}
+.scope .wheel .cap { top: 8px; }
+
+.scope .col { flex: 0 0 auto; width: clamp(58px, 30%, 84px); display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.scope .slide-btn {
+  display: grid; justify-items: center; gap: 1px; padding: 5px 2px 4px; border-radius: var(--r);
+  background: var(--panel); border: 1px solid var(--line); color: var(--ink);
+}
+.scope .slide-btn span { display: grid; color: var(--accent); }
+.scope .slide-btn b { font-size: 11.5px; font-weight: 600; }
+.scope .side { flex: 1 1 0; width: 100%; min-height: 40px; border-radius: var(--r); background: #0e181d; border: 1px solid var(--line); }
+.scope .levers { flex: 1.15 1 0; display: flex; gap: 6px; min-height: 0; }
+.scope .lever { position: relative; flex: 1 1 0; min-width: 0; border-radius: var(--r); background: var(--panel); border: 1px solid var(--line); touch-action: none; cursor: ns-resize; }
+.scope .lever .track { position: absolute; left: 50%; top: 12px; bottom: 30px; width: 4px; margin-left: -2px; border-radius: 2px; background: #06090b; display: flex; flex-direction: column; justify-content: flex-end; }
+.scope .lever .fill { width: 100%; border-radius: 2px; background: var(--accent); }
+/* the knob travels inside the same span as the track */
+.scope .lever .knob-rail, .scope .lever .knob { position: absolute; }
+.scope .lever .knob { left: 50%; width: 22px; height: 12px; margin: 0 0 -6px -11px; border-radius: 4px; background: linear-gradient(#dfe7ea, #93a2aa); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); }
+.scope .lever .glyph { position: absolute; left: 0; right: 0; bottom: 6px; display: grid; place-items: center; color: var(--ink-2); pointer-events: none; }
+.scope .lever.held { border-color: var(--accent); }
+
+/* ------------------------------------------------------------------ right: objectives and stage */
+
+.scope .turret { display: flex; gap: 5px; }
+.scope .obj {
+  position: relative; flex: 1 1 0; min-width: 0; height: 40px; padding: 7px 0 0; overflow: hidden;
+  border-radius: 9px; border: 1px solid var(--line); background: var(--panel);
+  font: 600 14px/1 var(--f-mono); color: var(--ink-2);
+}
+.scope .obj::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--band); }
+.scope .obj.on { background: #e6eef0; border-color: #e6eef0; color: #0b1216; }
+
+.scope .tip { min-height: 2.9em; padding: 0 2px; font-size: 12.5px; line-height: 1.45; color: var(--ink-2); display: flex; align-items: center; }
+.scope .tip[data-level="ok"] { color: var(--accent); }
+.scope .tip[data-level="warn"] { color: var(--warn); }
+.scope .tip[data-level="bad"] { color: var(--bad); font-weight: 600; }
+
+.scope .tools { display: flex; gap: 6px; }
+.scope .tool {
+  flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 34px; padding: 4px 6px; border-radius: 9px; border: 1px solid var(--line); background: var(--panel);
+  font-size: 12.5px; font-weight: 500; white-space: nowrap;
+}
+.scope .tool span { display: grid; }
+.scope .tool[disabled] { opacity: 0.38; cursor: default; }
+.scope .tool.wanted { border-color: var(--warn); color: var(--warn); }
+
+.scope .pad {
+  position: relative; flex: 1 1 0; min-height: 0; align-self: flex-end; width: 100%;
+  border-radius: 14px; overflow: hidden; background: #0e181d;
+  box-shadow: inset 0 0 0 1px var(--line); touch-action: none; cursor: grab;
+}
+.scope .pad canvas { width: 100%; height: 100%; }
+.scope .pad .cap { bottom: 8px; }
+.scope .pad.held { box-shadow: inset 0 0 0 2px var(--accent); cursor: grabbing; }
+
+/* ------------------------------------------------------------------ sheets */
+
+.scope .overlay { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; padding: 14px; background: rgba(4, 8, 10, 0.72); touch-action: manipulation; }
+.scope .card { width: min(620px, 100%); max-height: 100%; overflow: auto; display: grid; gap: 12px; padding: 16px 18px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6); }
+.scope .card.narrow { width: min(440px, 100%); }
+.scope .card h2 { font: 700 19px/1.25 var(--f-body); text-wrap: balance; }
+.scope .card p { color: #c5d2d8; line-height: 1.6; }
+.scope .box { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.scope .slide { display: grid; gap: 3px; justify-items: start; text-align: left; padding: 10px; border-radius: var(--r); border: 1px solid var(--line); background: #0e181d; }
+.scope .slide.on { border-color: var(--accent); }
+.scope .slide b { font-size: 14px; font-weight: 600; }
+.scope .slide small { font-size: 11.5px; color: var(--ink-2); line-height: 1.35; }
+.scope .glass { position: relative; width: 100%; height: 26px; margin-bottom: 4px; border-radius: 3px; background: rgba(176, 220, 232, 0.18); border: 1px solid rgba(214, 238, 244, 0.45); }
+.scope .glass::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 22%; background: rgba(236, 240, 238, 0.3); }
+.scope .glass i { position: absolute; left: 50%; top: 5px; bottom: 5px; width: 26%; border-radius: 40%; opacity: 0.85; }
+.scope .opts { display: flex; flex-wrap: wrap; gap: 8px; }
+.scope .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line); background: #0e181d; font-weight: 500; font-size: 13.5px; }
+.scope .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.scope .btn.ghost { background: transparent; margin-left: auto; }
+
+/* held upright, a phone only asks to be turned */
+.scope .rotate { display: none; }
+@media (orientation: portrait) and (max-width: 600px) {
+  .scope .rotate { position: absolute; inset: 0; z-index: 15; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 32px 28px; text-align: center; background: var(--panel); touch-action: manipulation; }
+  .scope .rotate h2 { font: 700 22px/1.3 var(--f-body); }
+  .scope .rotate p { max-width: 320px; color: #c5d2d8; line-height: 1.6; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scope .field.swing .dark, .scope .field.shake { animation: none; }
+}
+
+/* ------------------------------------------------------------------ at the eyepiece during an experiment */
+
+.scope .field .marks { position: absolute; left: 0; top: 0; pointer-events: none; }
+.scope .tip[data-level="task"] { color: var(--ink); font-weight: 500; }
+.scope.tasked .tip { min-height: 3.2em; align-items: flex-start; }
+.scope .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.scope .chk {
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px 2px 5px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--panel);
+  font: 500 11px/1.4 var(--f-mono); color: var(--ink-2); white-space: nowrap;
+}
+.scope .chk::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #3a4a54; }
+.scope .chk.ok { border-color: rgba(88, 214, 141, 0.55); color: #c9f3da; }
+.scope .chk.ok::before { background: var(--ok); }
+.scope .tool.hint { flex: 0 0 34px; font: 700 15px/1 var(--f-mono); color: var(--warn); }
+.scope .tool.done { flex: 1.6 1 0; background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.scope .tool.done[disabled] { background: var(--panel); border-color: var(--line); color: var(--ink-2); }
+.scope.tasked .tools .tool:not(.done):not(.hint) { font-size: 11.5px; padding: 4px 3px; }
+.scope .chooser { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 14px; background: #0e181d; box-shadow: inset 0 0 0 1px var(--accent); overflow: auto; }
+.scope .chooser p { font-size: 12.5px; font-weight: 600; }
+.scope .chooser .pick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.scope .chooser .tool { min-height: 36px; font-size: 12.5px; padding: 4px 2px; white-space: normal; line-height: 1.2; }
+.scope .chooser .cancel { color: var(--ink-2); }
+.scope .toast[data-level="ok"] { border-color: var(--ok); color: #d3f7e2; }
+.scope .pad[hidden] { display: none; }

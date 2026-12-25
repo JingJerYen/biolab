@@ -3,10 +3,11 @@
 import { tr } from '../lang.js';
 import { rng, noise2, blob, trace, glass, lw } from './common.js';
 
-const WALL = 'rgba(112,78,26,0.8)';
-const TINT = 'rgba(214,168,62,0.13)';
-const NUCLEUS = 'rgba(146,92,18,0.8)';
-const NUCLEOLUS = 'rgba(84,46,8,0.9)';
+// stained with iodine, and as it looks in plain water
+const INKS = {
+  iodine: { wall: 'rgba(112,78,26,0.8)', tint: 'rgba(214,168,62,0.13)', nucleus: 'rgba(146,92,18,0.8)', nucleolus: 'rgba(84,46,8,0.9)', strand: 'rgba(120,90,40,0.2)', grain: 'rgba(110,80,30,0.4)', rim: 'rgba(84,50,10,0.7)', map: 'rgba(201,150,47,0.5)' },
+  none: { wall: 'rgba(96,104,100,0.5)', tint: 'rgba(200,214,208,0.05)', nucleus: 'rgba(120,130,124,0.16)', nucleolus: 'rgba(90,100,96,0.3)', strand: 'rgba(110,120,116,0.1)', grain: 'rgba(100,110,106,0.2)', rim: 'rgba(90,100,96,0.3)', map: 'rgba(214,220,214,0.3)' },
+};
 
 export default {
   id: 'onion-epidermis',
@@ -14,9 +15,15 @@ export default {
   note: tr('Wet mount, iodine stain', '水埋玻片，碘液染色'),
   swatch: '#c9962f',
 
-  /** @returns {import('./common.js').Prepared} */
-  make(seed) {
+  /**
+   * @param {number} seed
+   * @param {{stain?: 'iodine' | 'none', bubbles?: number}} [opts]  an unstained mount shows walls and little else
+   * @returns {import('./common.js').Prepared}
+   */
+  make(seed, opts = {}) {
     const r = rng(seed);
+    const ink = INKS[opts.stain === 'none' ? 'none' : 'iodine'];
+    const WALL = ink.wall, TINT = ink.tint, NUCLEUS = ink.nucleus, NUCLEOLUS = ink.nucleolus;
     const ox = (r() * 2 - 1) * 2200, oy = (r() * 2 - 1) * 1800, rot = (r() * 2 - 1) * 0.5;
     const patch = blob(r, 0, 0, 3300 + r() * 500, 2300 + r() * 400);
 
@@ -106,9 +113,9 @@ export default {
         const rr = detail ? rng(c.g) : Math.random;
         if (detail) {
           // strands of cytoplasm run from the nucleus to the walls, with granules along them
-          ctx.strokeStyle = 'rgba(120,90,40,0.2)';
+          ctx.strokeStyle = ink.strand;
           ctx.lineWidth = lw(v, 0.9, 0.6);
-          ctx.fillStyle = 'rgba(110,80,30,0.4)';
+          ctx.fillStyle = ink.grain;
           for (let i = 0; i < 4; i++) {
             const t = rr() * 6.283, len = 25 + rr() * 50;
             const ex = c.nx + Math.cos(t) * len, ey = c.ny + Math.sin(t) * len * 0.35;
@@ -129,7 +136,7 @@ export default {
         ctx.ellipse(c.nx, c.ny, Math.max(c.nw, 1.1 / v.s), Math.max(c.nh, 1.1 / v.s), c.nt, 0, 6.283);
         ctx.fill();
         if (detail) {
-          ctx.strokeStyle = 'rgba(84,50,10,0.7)';
+          ctx.strokeStyle = ink.rim;
           ctx.lineWidth = lw(v, 0.7, 0.6);
           ctx.stroke();
           ctx.fillStyle = NUCLEOLUS;
@@ -147,10 +154,12 @@ export default {
 
     return {
       spot: [ox, oy],
+      targets: { specimen: { x: ox, y: oy, r: 1700 } },
+      planes: [{ z: 0, thick: 14 }],
       focusZ: 0,
       tilt: { a: (r() * 2 - 1) * 0.0022, b: (r() * 2 - 1) * 0.0022 },
       layers: [
-        ...glass(r, { bubbles: 5, near: { x: ox, y: oy, spread: 3600 } }).filter((l) => l.id !== 'dust-top'),
+        ...glass(r, { bubbles: opts.bubbles ?? 5, near: { x: ox, y: oy, spread: 3600 } }).filter((l) => l.id !== 'dust-top'),
         { id: 'walls', z: 0, thick: 14, draw: walls },
         { id: 'nuclei-low', z: -5, thick: 3, draw: nuclei(0) },
         { id: 'nuclei-high', z: 5, thick: 3, draw: nuclei(1) },
@@ -158,7 +167,7 @@ export default {
       ],
       map(ctx) {
         trace(ctx, outline);
-        ctx.fillStyle = 'rgba(201,150,47,0.5)';
+        ctx.fillStyle = ink.map;
         ctx.fill();
       },
     };

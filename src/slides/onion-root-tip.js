@@ -20,7 +20,7 @@ export default {
   swatch: '#b8386a',
 
   /** @returns {import('./common.js').Prepared & {cells: any[]}} */
-  make(seed) {
+  make(seed, opts = {}) {
     const r = rng(seed);
     const ox = (r() * 2 - 1) * 1800 - 2000, oy = (r() * 2 - 1) * 1800, rot = (r() * 2 - 1) * 0.6;
     const LEN = 4200;
@@ -115,9 +115,32 @@ export default {
     // a good place to look: a cell in metaphase
     const star = cells.find((c) => c.ph === 2 && c.zone === 1 && c.L === 1 && Math.abs(c.y) < 150) || cells[0];
 
+    const world = (x, y) => [ox + x * c1 - y * s1, oy + x * s1 + y * c1];
+    const place = (x, y, rad) => { const [wx, wy] = world(x, y); return { x: wx, y: wy, r: rad }; };
+    // every cell can be pointed at; a long cell is picked by its middle
+    const things = cells.map((c, i) => { const [x, y] = world(c.x, c.y); return { id: i, x, y, r: Math.min(c.a, c.b) + 2, cls: PHASES[c.ph], z: c.L ? 1.6 : -1.6 }; });
+    // the best square to count in: where the dividing cells are thickest
+    let best = star, most = -1;
+    for (const c of cells) {
+      if (c.ph === 0 || c.zone !== 1 || Math.abs(c.y) > 250) continue;
+      let n = 0;
+      for (const o of cells) if (o.ph > 0 && Math.abs(o.x - c.x) < 80 && Math.abs(o.y - c.y) < 80) n++;
+      if (n > most) { most = n; best = c; }
+    }
+
     return {
       cells,
-      spot: [ox + star.x * c1 - star.y * s1, oy + star.x * s1 + star.y * c1],
+      things,
+      spot: world(star.x, star.y),
+      targets: {
+        specimen: place(1500, 0, 1300),
+        tip: place(120, 0, 200),
+        meristem: place(780, 0, 380),
+        elongation: place(2700, 0, 600),
+        metaphase: place(star.x, star.y, 14),
+        count: place(best.x, best.y, 0),
+      },
+      planes: [{ z: -1.6, thick: 1.2 }, { z: 1.6, thick: 1.2 }],
       focusZ: 1.6,
       tilt: { a: (r() * 2 - 1) * 0.003, b: (r() * 2 - 1) * 0.003 },
       layers: [

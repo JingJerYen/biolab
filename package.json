@@ -1,15 +1,19 @@
 {
   "name": "biolab",
   "version": "0.1.0",
-  "description": "A virtual biology lab: practise practicals before doing them for real, starting with the light microscope.",
+  "description": "A virtual biology lab: prepare slides, work a realistic light microscope and run bench practicals before doing them for real.",
   "type": "module",
   "private": true,
   "scripts": {
     "dev": "node scripts/serve.mjs",
+    "index": "node scripts/gen-index.mjs",
     "check": "tsc -p tsconfig.json",
     "optics": "node scripts/optics.mjs",
-    "test": "npm run check && npm run optics",
-    "touch": "node scripts/touch.mjs",
+    "validate": "node scripts/validate.mjs",
+    "playthrough": "node scripts/playthrough.mjs",
+    "i18n": "node scripts/i18n.mjs",
+    "test": "npm run index && npm run check && npm run optics && npm run validate && npm run i18n",
+    "e2e": "node scripts/playthrough.mjs && node scripts/scope-touch.mjs",
     "shot": "node scripts/shot.mjs"
   },
   "devDependencies": {
