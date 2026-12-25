@@ -20,7 +20,8 @@ async function dump() {
   const { keptTexts } = await import('../src/lang.js');
   const out = {};
   for (const level of ['hs', 'adv', 'uni']) {
-    for (const f of (await readdir(dir + level)).filter((n) => n.endsWith('.js')).sort()) {
+    // a level with no experiments yet has no folder in a fresh checkout
+    for (const f of (await readdir(dir + level).catch(() => [])).filter((n) => n.endsWith('.js')).sort()) {
       const id = f.replace(/\.js$/, '');
       if (args.length > 1 && !args.slice(1).some((a) => id.includes(a))) continue;
       const exp = (await import(pathToFileURL(`${dir}${level}/${f}`).href)).default;
