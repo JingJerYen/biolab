@@ -373,14 +373,6 @@ input[type="range"] { accent-color: var(--accent); width: 100%; }
 .gauge-band { position: absolute; top: 0; bottom: 0; background: rgba(88, 214, 141, 0.42); border-inline: 2px solid #58d68d; }
 .gauge-fill { position: absolute; left: 0; top: 4px; bottom: 4px; width: 0; border-radius: 0 4px 4px 0; background: #dfe8ee; }
 .gauge-fill.over { background: #ff8a7a; }
-.tilt { position: relative; height: 48px; border: 1px solid var(--line); border-radius: 24px; background: var(--surface-2); touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
-.tilt.held { cursor: grabbing; border-color: var(--accent); }
-.tilt:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.tilt-scale { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 22px 0 60px; pointer-events: none; }
-.tilt-scale em { font: 500 11.5px/1 var(--f-mono); font-style: normal; color: var(--ink-2); }
-.tilt-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 24px; background: var(--accent-soft); pointer-events: none; }
-.tilt-knob { position: absolute; top: 3px; left: 0; width: 42px; height: 40px; margin-left: 3px; border-radius: 21px; background: var(--accent); box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); pointer-events: none; }
-.tilt-knob::after { content: ""; position: absolute; inset: 13px 15px; border-inline: 2px solid rgba(255, 255, 255, 0.8); }
 .btn.tap.big { padding: 12px 22px; font-size: 15px; }
 .control.heat { grid-template-columns: auto 1fr; max-width: 520px; }
 .control.heat input { height: 32px; }

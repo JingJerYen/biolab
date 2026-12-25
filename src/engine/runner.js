@@ -727,9 +727,7 @@ export class Runner {
     if (this.session && this.session.skill) {
       // the right thing is already in hand: what is left is doing it well, which no hint can do for you
       this.toast('info', this.session.onBench
-        ? (this.session.drops
-          ? tr('You have the right thing in hand. Tap the dropper on the bench: one tap, one drop.', '你已經拿對東西了。點實驗桌上的滴管：點一下滴一滴。')
-          : tr('You have the right thing in hand. Tap the spatula on the bench: one tap, one measure.', '你已經拿對東西了。點實驗桌上的藥匙：點一下加一匙。'))
+        ? tr(`You have the right thing in hand. ${this.session.benchTip}`, `你已經拿對東西了。${this.session.benchTip}`)
         : tr('You have the right thing in hand. Use the controls under the bench to finish the step.', '你已經拿對東西了。用實驗桌下方的控制項完成這個步驟。'));
       return null;
     }

@@ -1010,6 +1010,7 @@ export class Scene {
     let pan = null;
     /** Something held in the hand that answers to a press (the teat of a dropper). @type {any} */
     let held = null;
+    let grip = { x: 0, y: 0 };
     let lastEmpty = 0;
     const frac = (x, y) => {
       const r = cv.getBoundingClientRect();
@@ -1037,6 +1038,7 @@ export class Scene {
       const live = this.live.find((l) => l.press && l.hit && l.hit(p.x, p.y));
       if (live) {
         held = live;
+        grip = { x: e.clientX, y: e.clientY };
         live.press();
         try { cv.setPointerCapture(e.pointerId); } catch { /* ignore */ }
         return;
@@ -1089,6 +1091,10 @@ export class Scene {
         pan.y = e.clientY;
         this.frame(true);
         cv.style.cursor = 'grabbing';
+        return;
+      }
+      if (held) {
+        held.drag && held.drag(e.clientX - grip.x, e.clientY - grip.y);
         return;
       }
       const p = this.toBench(e.clientX, e.clientY);

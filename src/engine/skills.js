@@ -201,6 +201,29 @@ class Skill {
   }
 }
 
+/**
+ * Pouring is worked on the bench itself: a press on what is held tips it (a gentle stream), dragging the
+ * finger away tips it further, letting go stands it upright again.
+ * @param {any} s a skill with setTilt()
+ */
+function workOnBench(s) {
+  const GENTLE = 0.58;
+  s.onBench = true;
+  const L = s.live;
+  L.cue = s.benchCue;
+  L.press = () => {
+    L.pressed = true;
+    L.cue = '';
+    s.setTilt(GENTLE);
+  };
+  L.drag = (/** @type {number} */ dx, /** @type {number} */ dy) => s.setTilt(GENTLE + (1 - GENTLE) * clamp(Math.hypot(dx, dy) / 120));
+  L.release = () => {
+    L.pressed = false;
+    s.setTilt(0);
+  };
+  s.showMeter();
+}
+
 /** Raise the level of the receiving vessel in step with what has been delivered. */
 class Rising extends Skill {
   constructor(runner, st, spec) {
@@ -238,6 +261,26 @@ export class PourSkill extends Rising {
     /** what it is being added from: the bottle, a measuring cylinder, or a dropper */
     this.how = runner.howOf(this.a);
     this.hold(liveAdd(runner.scene, this.a.to, /** @type {any} */ (runner.reagents.get(this.a.reagent)), this.how));
+    workOnBench(this);
+  }
+
+  get benchTip() {
+    return this.how === 'drops'
+      ? tr(`Press and hold the dropper on the bench to squeeze it; drag away to squeeze harder. Let go at ${this.targetText}.`, `按住實驗桌上的滴管就會擠出溶液，往外拖擠得更用力。到 ${this.targetText} 就放開。`)
+      : tr(`Press and hold the ${this.how === 'cylinder' ? 'measuring cylinder' : 'bottle'} on the bench to pour; drag away to tilt it further. Let go at ${this.targetText}.`, `按住實驗桌上的${this.how === 'cylinder' ? '量筒' : '瓶子'}就會倒出，往外拖傾斜更多。到 ${this.targetText} 就放開。`);
+  }
+
+  get benchCue() {
+    return this.how === 'drops' ? tr('Hold to squeeze', '按住擠出') : tr('Hold to pour', '按住倒出');
+  }
+
+  showMeter() {
+    if (!this.live) return;
+    this.live.meter = {
+      text: `${num(this.v, this.dp)} / ${this.fmt(this.target)}`,
+      frac: this.v / this.target / 1.6, lo: (1 - this.great) / 1.6, hi: (1 + this.great) / 1.6,
+      over: this.v > this.target * (1 + this.great),
+    };
   }
 
   /** Tilt of the bottle, 0 (upright) to 1. */
@@ -256,6 +299,7 @@ export class PourSkill extends Rising {
     const f = this.rate;
     this.live.tilt += (this.tilt - this.live.tilt) * Math.min(1, dt * 14);
     this.live.flow = f;
+    this.showMeter();
     loop('pour', f > 0 ? 0.35 + f * 0.65 : 0, 0.8 + f * 0.7);
     if (f > 0) {
       this.idle = 0;
@@ -317,6 +361,9 @@ export class PourSkill extends Rising {
     this.v = 0;
     this.tilt = 0;
     this.live.fill = 1;
+    this.live.pressed = false;
+    this.live.cue = this.benchCue;
+    this.showMeter();
     if (this.vessel) this.vessel.s.level = this.level0;
   }
 
@@ -339,6 +386,19 @@ export class TransferSkill extends Skill {
     /** Seconds since the first liquid left the vessel. */
     this.t = 0;
     this.hold(livePour(runner.scene, this.a.from, this.a.to));
+    workOnBench(this);
+  }
+
+  get benchTip() {
+    return tr('Press and hold the vessel on the bench to tip it; drag away to tip it further. Keep a steady stream until it is empty: too far over and it splashes.', '按住實驗桌上的容器就會傾倒，往外拖傾斜更多。保持穩定的水流直到倒完：傾斜過頭會濺出來。');
+  }
+
+  get benchCue() {
+    return tr('Hold to pour', '按住倒出');
+  }
+
+  showMeter() {
+    if (this.live) this.live.meter = { text: `${Math.round(this.p * 100)} %`, frac: this.p, lo: 0.985, hi: 1, over: false };
   }
 
   setTilt(x) {
@@ -354,6 +414,7 @@ export class TransferSkill extends Skill {
     const f = this.rate;
     this.live.tilt += (this.tilt - this.live.tilt) * Math.min(1, dt * 12);
     this.live.flow = f;
+    this.showMeter();
     loop('pour', f > 0 ? 0.35 + f * 0.65 : 0, 0.8 + f * 0.7);
     if (this.p > 0) this.t += dt;
     if (f <= 0) return;
@@ -521,7 +582,18 @@ export class CountSkill extends Skill {
     this.onBench = true;
     this.live.press = () => this.press();
     this.live.release = () => this.release();
+    this.live.cue = this.benchCue;
     this.tally();
+  }
+
+  get benchTip() {
+    return this.drops
+      ? tr(`Tap the dropper on the bench: one short tap, one drop (${this.targetText}). Hold it down and the liquid runs in as a stream.`, `點實驗桌上的滴管：點一下滴一滴（${this.targetText}）。按住不放，溶液會變成一道水流衝進去。`)
+      : tr(`Tap the spatula on the bench: each tap tips in one level measure (${this.targetText}).`, `點實驗桌上的藥匙：每點一下加入一平匙（${this.targetText}）。`);
+  }
+
+  get benchCue() {
+    return this.drops ? tr('Tap: one drop', '點一下滴一滴') : tr('Tap: one measure', '點一下加一匙');
   }
 
   /** The count shown beside the dropper. */
@@ -550,6 +622,7 @@ export class CountSkill extends Skill {
     this.held = 0;
     this.squirt = 0;
     this.live.pressed = true;
+    this.live.cue = '';
     this.one();
   }
 
@@ -619,6 +692,7 @@ export class CountSkill extends Skill {
     this.live.fill = 1;
     this.live.flow = 0;
     this.live.pressed = false;
+    this.live.cue = this.benchCue;
     this.tally();
   }
 }

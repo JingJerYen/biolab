@@ -52,69 +52,6 @@ function gauge(id, lo, hi, label) {
 
 const readout = (label, id, value = '') => h('div.readout', null, h('span', null, label), h('strong', { id }, value));
 
-/**
- * A lever that springs back: drag it to tilt, let go to stand the bottle upright again.
- * @param {(x: number) => void} set
- * @param {string} label
- */
-function tiltPad(set, label) {
-  const knob = h('i.tilt-knob');
-  const fill = h('i.tilt-fill');
-  let key = 0;
-  const show = (x) => {
-    knob.style.left = `calc(${x} * (100% - 48px))`;
-    fill.style.width = x > 0 ? `calc(${x} * (100% - 48px) + 48px)` : '0';
-    pad.setAttribute('aria-valuenow', String(Math.round(x * 100)));
-    set(x);
-  };
-  const at = (e) => {
-    const b = pad.getBoundingClientRect();
-    return Math.max(0, Math.min(1, (e.clientX - b.left - 24) / (b.width - 48)));
-  };
-  let dragging = false;
-  const pad = h('div.tilt', {
-    role: 'slider', tabindex: '0', 'aria-label': label, 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': '0',
-    onpointerdown: (e) => {
-      unlock();
-      dragging = true;
-      pad.setPointerCapture?.(e.pointerId);
-      pad.classList.add('held');
-      show(at(e));
-    },
-    onpointermove: (e) => dragging && show(at(e)),
-    onpointerup: () => end(),
-    onpointercancel: () => end(),
-    onlostpointercapture: () => end(),
-    onkeydown: (e) => {
-      if (e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === ' ') {
-        e.preventDefault();
-        unlock();
-        key = Math.min(1, key + (e.key === ' ' ? (e.repeat ? 0 : 0.55) : 0.07));
-        show(key);
-      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
-        e.preventDefault();
-        key = Math.max(0, key - 0.07);
-        show(key);
-      }
-    },
-    onkeyup: (e) => {
-      if (e.key === ' ' || e.key.startsWith('Arrow')) {
-        key = 0;
-        show(0);
-      }
-    },
-    onblur: () => end(),
-  }, h('span.tilt-scale', null, h('em', null, tr('upright', '直立')), h('em', null, tr('tilted right over', '完全傾斜'))), fill, knob);
-  function end() {
-    if (!dragging && !key) return;
-    dragging = false;
-    key = 0;
-    pad.classList.remove('held');
-    show(0);
-  }
-  return pad;
-}
-
 /** Zoomed view of a meniscus against its graduation mark. */
 function drawMeniscus(cv, s) {
   const k = Math.min(2, window.devicePixelRatio || 1);
@@ -243,26 +180,6 @@ function stirPad(s) {
 export function skillDock(s) {
   const target = s.targetText;
   switch (s.kind) {
-    case 'pour':
-      return h('div.skill', null,
-        h('div.skill-top', null,
-          h('div.readouts', null, readout(s.how === 'drops' ? tr('Added', '已加入') : tr('Poured', '已倒入'), 'sk-v', s.fmt(0)), readout(tr('Target', '目標'), 'sk-t', target)),
-          gauge('sk-g', (1 - s.great) / 1.6, (1 + s.great) / 1.6, tr('Amount poured against the target', '已倒入的量與目標的比較'))),
-        tiltPad((x) => s.setTilt(x), s.how === 'drops' ? tr('Squeeze on the dropper', '擠壓滴管的力道') : tr('Tilt of the container', '容器的傾斜程度')),
-        h('div.dock-row', null,
-          h('button.btn.primary', { type: 'button', onclick: () => s.judge() }, s.how === 'drops' ? tr('That is enough', '加夠了') : tr('That is enough', '倒夠了')),
-          h('p.tip', null, s.how === 'drops'
-            ? tr('Drag the lever to squeeze the dropper: the harder the squeeze, the faster it runs. Let go to stop.', '拖曳拉桿擠壓滴管：擠得越用力，流得越快。放開就停。')
-            : s.how === 'cylinder'
-              ? tr('Drag the lever to tilt the measuring cylinder: the further it tilts, the faster it pours. Let go to stand it upright.', '拖曳拉桿讓量筒傾斜：傾斜越多，倒得越快。放開就會扶正。')
-              : tr('Drag the lever to tilt the bottle: the further it tilts, the faster it pours. Let go to stand it upright.', '拖曳拉桿讓瓶子傾斜：傾斜越多，倒得越快。放開就會把瓶子扶正。'))));
-    case 'transfer':
-      return h('div.skill', null,
-        h('div.skill-top', null,
-          h('div.readouts', null, readout(tr('Transferred', '已倒入'), 'sk-v', '0 %')),
-          gauge('sk-g', 0.985, 1, tr('How much has been poured across', '已經倒過去多少'))),
-        tiltPad((x) => s.setTilt(x), tr('Tilt of the vessel', '容器的傾斜程度')),
-        h('p.tip', null, tr('Drag the lever to tip the vessel and keep a steady stream until it is empty. Too far over and it splashes.', '拖曳拉桿傾斜容器，保持穩定的水流直到倒完。傾斜過頭會濺出來。')));
     case 'stir':
       return h('div.skill.with-view', null,
         stirPad(s),
@@ -332,14 +249,6 @@ export function updateSkill(s, dock) {
   };
   if (!v) return;
   switch (s.kind) {
-    case 'pour':
-      v.textContent = s.fmt(s.v);
-      set(s.v / s.target / 1.6, s.v > s.target * (1 + s.great));
-      break;
-    case 'transfer':
-      v.textContent = `${Math.round(s.p * 100)} %`;
-      set(s.p, false);
-      break;
     case 'stir': {
       v.textContent = `${Math.round(s.p * 100)} %`;
       set(s.speed / STIR.max, s.speed > STIR.hi);

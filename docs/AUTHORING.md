@@ -278,13 +278,13 @@ You do not write anything extra for the student to handle the apparatus: the eng
 
 | The step says | The student gets |
 |---|---|
-| `add` a solution or liquid, `amount: '25 mL'` or `'about 40 mL'` | a tilt lever; the level in the vessel rises as they pour |
+| `add` a solution or liquid, `amount: '25 mL'` or `'about 40 mL'` | the bottle (or cylinder, or dropper) is held over the vessel: press and hold it on the bench to pour, drag away to pour faster, let go to stop; the amount and the target band are shown beside it |
 | `add` with `mode: 'pipette'`, or a volume written to a decimal place (`'25.0 mL'`) | a magnified meniscus to draw up and let down to the mark |
 | `add` with `amount: 'to 0.00 mL'`, `'to 250.0 mL'`, `'to the mark'` | the bulk goes in, then the meniscus is brought onto the mark |
 | `add` with `amount: '3 drops'`, `'a few drops'` | a dropper held over the vessel: the student taps it on the bench, one tap per drop (no panel opens) |
 | `add` a powder or solid, `amount: '2.00 g'`, `'about 2.5 g'` | a balance and a spatula |
 | `add` a powder or solid, `amount: '2 spatulas'` | one press per measure |
-| `pour` from one vessel into another | a tilt lever on the vessel |
+| `pour` from one vessel into another | the vessel is held over the other: press and hold it on the bench to tip it, drag away to tip it further |
 | `use` of `glass-rod` or `stirrer` on a vessel, with "stir", "mix" or "dissolve" in the English title | a round pad to stir on; the rod on the bench follows the hand |
 | a `tap` or `use` whose effects switch a `burner`, `spiritBurner` or `hotplate` on | a gas tap or power dial and a temperature to hold in range |
 
