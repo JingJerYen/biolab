@@ -497,7 +497,8 @@ export function openScope(root, saved = {}, host = {}) {
     toastEl.dataset.level = level;
     toastEl.hidden = false;
     clearTimeout(toastTimer);
-    toastTimer = window.setTimeout(() => { toastEl.hidden = true; }, 3200);
+    // two seconds, a little longer for a sentence that explains a mistake
+    toastTimer = window.setTimeout(() => { toastEl.hidden = true; }, Math.max(2000, Math.min(4500, 1200 + String(text).length * (/[\u4e00-\u9fff]/.test(text) ? 110 : 45))));
   }
   const buzz = (ms) => { try { navigator.vibrate && navigator.vibrate(ms); } catch { /* no vibration here */ } };
 

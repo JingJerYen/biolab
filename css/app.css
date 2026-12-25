@@ -334,6 +334,13 @@ strong, b { font-weight: 600; }
 .answer-row input { width: 150px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); font-family: var(--f-mono); }
 .answer-row input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: var(--accent); }
 .unit { font-family: var(--f-mono); color: var(--ink-2); }
+.answer-row input[readonly] { caret-color: transparent; }
+.keypad { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; margin-top: 8px; max-width: 360px; touch-action: manipulation; }
+.key { min-height: 38px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: 600 17px/1 var(--f-mono); cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; }
+.key:active { background: var(--accent-soft); border-color: var(--accent); }
+.key.small { font: 600 12.5px/1 var(--f-body, inherit); color: var(--ink-2); }
+.key sup { font-size: 0.7em; }
+.key.glyph { font-size: 22px; }
 
 .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px 18px; }
 .control { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; font-size: 13.5px; }

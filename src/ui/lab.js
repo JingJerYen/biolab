@@ -535,11 +535,18 @@ export function openLab(root, exp, opts) {
   }
 
   /* ------------------------------------------------------------ feedback */
+  // the next touch on the bench clears what the last one said, so that nothing lies over what is wanted next
+  el.toast.parentElement?.addEventListener('pointerdown', () => {
+    el.toast.classList.remove('show');
+    el.obs.classList.remove('show');
+  }, true);
+
   function toast(kind, text) {
     el.toast.className = `toast show ${kind}`;
     el.toast.innerHTML = rich(text);
     clearTimeout(ui.toastTimer);
-    ui.toastTimer = setTimeout(() => el.toast.classList.remove('show'), kind === 'bad' ? 5200 : 4200);
+    // short: it lies over the bottom of the bench, where the next thing to pick up often is
+    ui.toastTimer = setTimeout(() => el.toast.classList.remove('show'), kind === 'bad' ? 2600 : 2000);
   }
 
   function showObservation(entry) {
@@ -868,6 +875,35 @@ export function openLab(root, exp, opts) {
     place: tr('Drag a piece of apparatus onto the place it should go.', '把器材拖到它該放的位置。'),
   };
 
+  /**
+   * Number keys for an answer, so that a phone does not have to bring up its own keyboard.
+   * @param {HTMLInputElement} input
+   */
+  function keypad(input) {
+    const press = (k) => {
+      unlock();
+      let v = input.value;
+      const e = v.search(/e/i);
+      const part = e < 0 ? v : v.slice(e + 1); // the part being typed: the number, or its power of ten
+      if (k === 'back') v = v.slice(0, -1);
+      else if (k === 'clear') v = '';
+      else if (k === '.') { if (e < 0 && !v.includes('.')) v += /\d$/.test(v) ? '.' : '0.'; }
+      else if (k === '-') v = part.startsWith('-') ? v.slice(0, v.length - part.length) + part.slice(1) : v.slice(0, v.length - part.length) + '-' + part;
+      else if (k === 'e') { if (e < 0 && /\d/.test(v)) v += 'e'; }
+      else if (v.length < 14) v += k;
+      input.value = v;
+    };
+    const key = (k, label, cls = '', name = '') => h(`button.key${cls}`, { type: 'button', 'aria-label': name || label, html: label, onclick: () => press(k) });
+    return h('div.keypad', { role: 'group', 'aria-label': tr('Number keys', '數字鍵') },
+      ...'12345'.split('').map((d) => key(d, d)),
+      ...'67890'.split('').map((d) => key(d, d)),
+      key('.', '.'),
+      key('-', '±', '', tr('Change sign', '正負號')),
+      key('e', '×10<sup>n</sup>', '.small', tr('Times ten to the power', '乘以 10 的次方')),
+      key('back', '⌫', '.glyph', tr('Delete', '刪除')),
+      key('clear', tr('Clear', '清除'), '.small'));
+  }
+
   function controlsRow() {
     const defs = exp.controls || [];
     if (!defs.length) return null;
@@ -935,7 +971,10 @@ export function openLab(root, exp, opts) {
             h('button.btn.option', { type: 'button', html: `<b>${'ABCDEF'[i]}</b><span>${rich(o)}</span>`, onclick: (e) => { unlock(); runner.answer(i).then((ok) => { if (!ok) /** @type {HTMLElement} */ (e.currentTarget || e.target).closest('button')?.classList.add('wrong'); }); } })))));
         break;
       case 'input': {
-        const input = /** @type {HTMLInputElement} */ (h('input', { type: 'text', inputmode: 'decimal', id: 'answer-input', autocomplete: 'off', placeholder: tr('Your answer', '你的答案'), 'aria-label': tr('Your answer', '你的答案') }));
+        // on a touch screen the system keyboard would cover half the bench: a small keypad in the page does instead
+        const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+        const input = /** @type {HTMLInputElement} */ (h('input', { type: 'text', inputmode: touch ? 'none' : 'decimal', id: 'answer-input', autocomplete: 'off', placeholder: tr('Your answer', '你的答案'), 'aria-label': tr('Your answer', '你的答案') }));
+        if (touch) input.readOnly = true;
         const go = () => {
           unlock();
           const v = Number(input.value.replace(',', '.').replace(/[×x]\s*10\^?\s*(-?\d+)/i, 'e$1').replace(/\s/g, ''));
@@ -946,7 +985,8 @@ export function openLab(root, exp, opts) {
           h('p.q-prompt', { html: rich(a.prompt) }),
           h('div.answer-row', null, input, a.unit ? h('span.unit', { html: fmtHTML(a.unit) }) : null,
             h('button.btn.primary', { type: 'submit' }, tr('Check', '檢查答案')),
-            runner.attempts >= 2 ? h('button.btn.ghost', { type: 'button', html: `<span>${tr('Show worked solution', '顯示詳解')}</span><em>−8</em>`, onclick: () => runner.reveal() }) : null)));
+            runner.attempts >= 2 ? h('button.btn.ghost', { type: 'button', html: `<span>${tr('Show worked solution', '顯示詳解')}</span><em>−8</em>`, onclick: () => runner.reveal() }) : null),
+          touch ? keypad(input) : null));
         break;
       }
       case 'set': {
