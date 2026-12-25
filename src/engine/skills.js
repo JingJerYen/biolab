@@ -517,6 +517,16 @@ export class CountSkill extends Skill {
     this.held = -1;
     this.squirt = 0;
     this.hold(liveAdd(runner.scene, this.a.to, /** @type {any} */ (runner.reagents.get(this.a.reagent)), this.drops ? 'drops' : 'powder'));
+    // worked on the bench itself: a press on the dropper (or the spatula) is a squeeze
+    this.onBench = true;
+    this.live.press = () => this.press();
+    this.live.release = () => this.release();
+    this.tally();
+  }
+
+  /** The count shown beside the dropper. */
+  tally() {
+    if (this.live) this.live.count = { n: this.n, of: this.lo === this.hi ? String(this.lo) : `${this.lo}–${this.hi}`, over: this.n > this.hi };
   }
 
   one() {
@@ -531,6 +541,7 @@ export class CountSkill extends Skill {
       this.live.tilt = 1;
       sfx('grains');
     }
+    this.tally();
   }
 
   /** The teat is squeezed (or the spatula tipped). Holding it down keeps the liquid coming. */
@@ -538,12 +549,16 @@ export class CountSkill extends Skill {
     if (this.state !== 'running' || this.held >= 0) return;
     this.held = 0;
     this.squirt = 0;
+    this.live.pressed = true;
     this.one();
   }
 
   release() {
     this.held = -1;
-    if (this.live) this.live.flow = 0;
+    if (this.live) {
+      this.live.flow = 0;
+      this.live.pressed = false;
+    }
   }
 
   tick(dt) {
@@ -603,6 +618,8 @@ export class CountSkill extends Skill {
     this.held = -1;
     this.live.fill = 1;
     this.live.flow = 0;
+    this.live.pressed = false;
+    this.tally();
   }
 }
 

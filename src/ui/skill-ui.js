@@ -271,16 +271,6 @@ export function skillDock(s) {
             h('div.readouts', null, readout(tr('Mixed', '已混勻'), 'sk-v', '0 %'), readout(tr('Stroke', '力道'), 'sk-p', tr('still', '靜止'))),
             gauge('sk-g', STIR.lo / STIR.max, STIR.hi / STIR.max, tr('Speed of stirring against the working range', '攪拌速度與適當範圍的比較'))),
           h('p.tip', null, tr('Drag round and round on the pad to stir. Keep the speed in the green band: too slow does nothing, too fast throws liquid out.', '在圓墊上繞圈拖曳來攪拌。把速度保持在綠色範圍內：太慢沒有效果，太快會把液體甩出去。'))));
-    case 'count':
-      return h('div.skill', null,
-        h('div.skill-top', null,
-          h('div.readouts', null, readout(s.drops ? tr('Drops added', '已加滴數') : tr('Measures added', '已加匙數'), 'sk-v', '0'), readout(tr('Target', '目標'), 'sk-t', target))),
-        h('div.dock-row', null,
-          h('button.btn.tap.big', { type: 'button', id: 'sk-press', ...holdable(() => s.press(), () => s.release()) }, s.drops ? tr('Squeeze the teat', '輕壓滴管') : tr('Tip in one measure', '加一匙')),
-          h('button.btn.primary', { type: 'button', onclick: () => s.judge() }, tr('Done', '加完了')),
-          h('p.tip', null, s.drops
-            ? tr('One short squeeze gives one drop. Hold it down and the liquid runs in as a stream.', '輕壓一下就放開，會滴下一滴。壓著不放，溶液會變成一道水流衝進去。')
-            : tr('Each press tips in one level spatula measure.', '每按一次，加入一平匙。'))));
     case 'weigh':
       return h('div.skill', null,
         h('div.skill-top', null,
@@ -360,10 +350,6 @@ export function updateSkill(s, dock) {
       }
       break;
     }
-    case 'count':
-      v.textContent = String(s.n);
-      v.classList.toggle('over', s.n > s.hi);
-      break;
     case 'weigh':
       v.textContent = s.fmt(s.m);
       set(s.m / (s.target * 1.5), s.m > s.target + s.great);

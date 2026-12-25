@@ -78,6 +78,14 @@ export class Scene {
     /** Device pixels per bench unit, and the bench rectangle [x0, y0, x1, y1] the canvas shows. */
     this.dpr = 1;
     this.view = [0, 0, W, H];
+    /** The view of the whole bench, and the view the camera is gliding to. */
+    this.home = [0, 0, W, H];
+    this.goal = [0, 0, W, H];
+    /** Items the camera closes in on while they are worked on (null: no close-up). @type {string[] | null} */
+    this.focus = null;
+    /** A closer view the student chose with two fingers or the wheel: the bench rectangle's corner and its zoom. @type {{z: number, x: number, y: number} | null} */
+    this.zoom = null;
+    this.refit = 0;
     this.interactive = opts.interactive !== false;
     /** Empty wall kept above the tallest item, for bottles, pipettes and tools to come in. */
     this.headroom = opts.headroom ?? 118;
@@ -94,19 +102,23 @@ export class Scene {
     const dpr = Math.min(2.5, window.devicePixelRatio || 1);
     const w = Math.max(50, Math.round((r.width || 300) * dpr));
     const h = Math.max(30, Math.round((r.height || ((r.width || 300) * H) / W) * dpr));
-    if (this.cv.width !== w || this.cv.height !== h) {
+    const changed = this.cv.width !== w || this.cv.height !== h;
+    if (changed) {
       this.cv.width = w;
       this.cv.height = h;
     }
-    this.frame();
+    this.frame(changed);
     if (!this.running) this.draw();
   }
 
   /**
    * Point the camera at the apparatus: the view is as tight as the canvas shape allows while keeping
-   * every item, some headroom for pouring and tools, and the front of the bench in shot.
+   * every item, some headroom for pouring and tools, and the front of the bench in shot. While something
+   * is being worked on the camera closes in on it (`focus`), and the student can ask for a closer view
+   * (`zoom`); the camera glides there unless `snap` is set.
+   * @param {boolean} [snap]
    */
-  frame() {
+  frame(snap = false) {
     const cw = this.cv.width;
     const ch = this.cv.height;
     let x0 = Infinity;
@@ -142,7 +154,7 @@ export class Scene {
       k = Math.min(cw / wNeed, ch / (bottom - (top - this.headroom)));
       if (!this.showLabels) break;
       const fs = this.labelSize(k);
-      const rows = this.layoutLabels(this.g, fs).rows;
+      const rows = this.layoutLabels(this.g, fs, this.home).rows;
       const need = Math.max(92, 12 + rows * (fs * 1.55 + 2) + fs * 0.7);
       if (Math.abs(need - front) < 1) break;
       front = need;
@@ -150,8 +162,134 @@ export class Scene {
     const vw = cw / k;
     const vh = ch / k;
     const cx = (x0 + x1) / 2;
-    this.dpr = k;
-    this.view = [cx - vw / 2, bottom - vh, cx + vw / 2, bottom];
+    const home = [cx - vw / 2, bottom - vh, cx + vw / 2, bottom];
+    this.home = home;
+    let goal = home;
+    const near = this.focus ? this.closeUp(k, front) : null;
+    if (near) goal = near;
+    else if (this.zoom) {
+      const z = this.zoom;
+      const w = vw / z.z;
+      const h = vh / z.z;
+      z.x = clamp(z.x, home[0], home[2] - w);
+      z.y = clamp(z.y, home[1], home[3] - h);
+      goal = [z.x, z.y, z.x + w, z.y + h];
+    }
+    this.goal = goal;
+    if (snap || !this.running || this.instant) this.cut();
+  }
+
+  /**
+   * The closest view that still shows every item in `focus`, the room above them where a bottle or a
+   * dropper is held, and the captions on the bench front. Null when that is hardly closer than the
+   * whole bench.
+   * @param {number} k0 zoom of the whole-bench view
+   * @param {number} front0 caption space of the whole-bench view
+   */
+  closeUp(k0, front0) {
+    const cw = this.cv.width;
+    const ch = this.cv.height;
+    let x0 = Infinity;
+    let x1 = -Infinity;
+    let top = Infinity;
+    for (const id of this.focus || []) {
+      const it = this.items.get(id);
+      if (!it || it.s.visible < 0.5) continue;
+      const b = this.bbox(it);
+      x0 = Math.min(x0, b[0]);
+      x1 = Math.max(x1, b[2]);
+      top = Math.min(top, b[1]);
+    }
+    if (!Number.isFinite(x0)) return null;
+    for (const l of this.live || []) {
+      if (!l.extent) continue;
+      x0 = Math.min(x0, l.extent[0]);
+      x1 = Math.max(x1, l.extent[1]);
+    }
+    top = Math.min(top, BENCH - 30);
+    const wNeed = Math.max(x1 - x0 + 170, 330);
+    const cx = (x0 + x1) / 2;
+    let k = k0;
+    let front = this.showLabels ? 40 : 24;
+    for (let pass = 0; pass < 4; pass++) {
+      k = Math.min(cw / wNeed, ch / (BENCH + front - (top - this.headroom - 26)), k0 * 2.8);
+      if (!this.showLabels) break;
+      // room for the captions of what is in shot: fewer of them, so usually fewer rows than the whole bench needs
+      const fs = this.labelSize(k);
+      const vw = cw / k;
+      const rows = this.layoutLabels(this.g, fs, [cx - vw / 2, 0, cx + vw / 2, 0]).rows;
+      const need = Math.max(40, 12 + rows * (fs * 1.55 + 2) + fs * 0.7);
+      if (Math.abs(need - front) < 1) break;
+      front = need;
+    }
+    if (k < k0 * 1.1) return null;
+    const vw = cw / k;
+    const vh = ch / k;
+    return [cx - vw / 2, BENCH + front - vh, cx + vw / 2, BENCH + front];
+  }
+
+  /** Put the camera where it is heading, without the glide. */
+  cut() {
+    this.view = this.goal.slice();
+    this.dpr = this.cv.width / (this.view[2] - this.view[0]);
+  }
+
+  /** @param {number} dt */
+  glide(dt) {
+    if (this.focus) {
+      // what is in close-up may be moving (a slide carried to the stage): keep it in shot
+      this.refit += dt;
+      if (this.refit > 0.2) {
+        this.refit = 0;
+        this.frame();
+      }
+    }
+    const v = this.view;
+    const g = this.goal;
+    if (v[0] === g[0] && v[1] === g[1] && v[2] === g[2] && v[3] === g[3]) return;
+    const a = 1 - Math.exp(-dt * 7.5);
+    let far = 0;
+    for (let i = 0; i < 4; i++) {
+      v[i] += (g[i] - v[i]) * a;
+      far = Math.max(far, Math.abs(g[i] - v[i]));
+    }
+    if (far < 0.3) return void this.cut();
+    this.dpr = this.cv.width / (v[2] - v[0]);
+  }
+
+  /**
+   * Close the camera in on some items, or (with nothing) let it go back to the whole bench.
+   * @param {string[] | null} [ids]
+   */
+  focusOn(ids) {
+    this.focus = ids && ids.length ? ids.slice() : null;
+    this.refit = 0;
+    this.frame();
+  }
+
+  /** Back to the whole bench: no close-up, and the student's own zoom is dropped. */
+  showAll() {
+    this.focus = null;
+    this.zoom = null;
+    this.frame();
+  }
+
+  /**
+   * The student's own zoom: `z` times closer than the whole bench, keeping the bench point `p` at the
+   * fraction (fx, fy) of the canvas.
+   * @param {number} z @param {{x: number, y: number}} p @param {number} fx @param {number} fy
+   */
+  zoomAt(z, p, fx, fy) {
+    z = clamp(z, 1, 3.2);
+    const h = this.home;
+    if (z < 1.04) this.zoom = null;
+    else {
+      const w = (h[2] - h[0]) / z;
+      const ht = (h[3] - h[1]) / z;
+      this.zoom = { z, x: p.x - fx * w, y: p.y - fy * ht };
+    }
+    this.focus = null;
+    this.frame(true);
   }
 
   /* ---------------------------------------------------------------- items */
@@ -165,6 +303,8 @@ export class Scene {
     this.live = [];
     this.spray = [];
     this.pulses.clear();
+    this.focus = null;
+    this.zoom = null;
     for (const def of defs) {
       const kind = KINDS[def.kind];
       if (!kind) {
@@ -184,7 +324,7 @@ export class Scene {
     }
     this.relink();
     this.layout();
-    this.frame();
+    this.frame(true);
   }
 
   relink() {
@@ -344,6 +484,7 @@ export class Scene {
       const dt = Math.min(0.05, (now - this.last) / 1000);
       this.last = now;
       this.update(dt * this.timeScale);
+      this.glide(dt);
       this.draw();
       this.raf = requestAnimationFrame(loop);
     };
@@ -700,8 +841,9 @@ export class Scene {
    * flame; captions that would collide there stack in rows.
    * @param {CanvasRenderingContext2D} g
    * @param {number} fs caption size in bench units
+   * @param {number[]} [view] the bench rectangle they are laid out for (default: what the canvas shows now)
    */
-  layoutLabels(g, fs) {
+  layoutLabels(g, fs, view = this.view) {
     const lh = fs * 1.55;
     g.save();
     g.font = `500 ${fs}px ${FONT}`;
@@ -715,10 +857,12 @@ export class Scene {
       const box = it.kind.box;
       let cx = it.wx + (box && it.kind.role === 'assembly' && it.def.kind !== 'burette' ? ((box[0] + box[2]) / 2) * it.sc : 0);
       const low = it.wy > BENCH - 44 || !!it.parent;
+      // in a close-up, what is out of shot is not named at the edge of the picture
+      if (cx < view[0] - 4 || cx > view[2] + 4) continue;
       const str = fmtText(text);
       const w = g.measureText(str).width + fs;
       // a caption near the edge of the view slides inwards so it is never cut off
-      const [vx0, , vx1] = this.view;
+      const [vx0, , vx1] = view;
       if (vx1 - vx0 > w + 12) cx = clamp(cx, vx0 + w / 2 + 6, vx1 - w / 2 - 6);
       let y = it.wy + lh * 0.8;
       if (low) {
@@ -858,20 +1002,99 @@ export class Scene {
     const cv = this.cv;
     /** @type {{it: any, also: string[], x: number, y: number, moved: boolean, id: number} | null} */
     let press = null;
+    /** Fingers on the bench, in client pixels. @type {Map<number, {x: number, y: number}>} */
+    const touches = new Map();
+    /** Two fingers: the bench point between them stays between them. @type {{d: number, z: number, p: {x: number, y: number}} | null} */
+    let pinch = null;
+    /** One finger on empty bench while zoomed in: the view slides with it. @type {{id: number, x: number, y: number, moved: boolean} | null} */
+    let pan = null;
+    /** Something held in the hand that answers to a press (the teat of a dropper). @type {any} */
+    let held = null;
+    let lastEmpty = 0;
+    const frac = (x, y) => {
+      const r = cv.getBoundingClientRect();
+      return [(x - r.left) / r.width, (y - r.top) / r.height];
+    };
+    const drop = () => {
+      if (press && press.it.drag) press.it.drag = null;
+      press = null;
+      pan = null;
+      this.dropHover = null;
+      if (held) held.release && held.release();
+      held = null;
+    };
     const down = (e) => {
-      if (this.locked) return;
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touches.size === 2) {
+        // a second finger: whatever the first was doing stops, and the two of them zoom
+        drop();
+        const [a, b] = [...touches.values()];
+        pinch = { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), z: (this.home[2] - this.home[0]) / (this.view[2] - this.view[0]), p: this.toBench((a.x + b.x) / 2, (a.y + b.y) / 2) };
+        return;
+      }
+      if (touches.size > 2) return;
       const p = this.toBench(e.clientX, e.clientY);
+      const live = this.live.find((l) => l.press && l.hit && l.hit(p.x, p.y));
+      if (live) {
+        held = live;
+        live.press();
+        try { cv.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+        return;
+      }
       const under = this.hits(p.x, p.y);
       const it = under[0];
-      if (!it) return;
+      if (!it) {
+        // empty bench: a double tap goes back to the whole bench (or, from there, closes in on the spot)
+        const now = performance.now();
+        if (now - lastEmpty < 340) {
+          lastEmpty = 0;
+          if (this.zoom || this.focus) this.showAll();
+          else {
+            const [fx, fy] = frac(e.clientX, e.clientY);
+            this.zoom = { z: 2, x: p.x - fx * (this.home[2] - this.home[0]) / 2, y: p.y - fy * (this.home[3] - this.home[1]) / 2 };
+            this.frame();
+          }
+          return;
+        }
+        lastEmpty = now;
+        if (this.zoom && !this.focus) {
+          pan = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+          try { cv.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+        }
+        return;
+      }
+      if (this.locked) return;
       press = { it, also: under.slice(1).map((o) => o.id), x: p.x, y: p.y, moved: false, id: e.pointerId };
       try { cv.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     };
     const move = (e) => {
+      const tp = touches.get(e.pointerId);
+      if (tp) {
+        tp.x = e.clientX;
+        tp.y = e.clientY;
+      }
+      if (pinch && touches.size >= 2) {
+        const [a, b] = [...touches.values()];
+        const [fx, fy] = frac((a.x + b.x) / 2, (a.y + b.y) / 2);
+        this.zoomAt(pinch.z * (Math.hypot(a.x - b.x, a.y - b.y) / pinch.d), pinch.p, fx, fy);
+        return;
+      }
+      if (pan && this.zoom) {
+        const r = cv.getBoundingClientRect();
+        const k = (this.view[2] - this.view[0]) / r.width;
+        if (Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 4) pan.moved = true;
+        this.zoom.x -= (e.clientX - pan.x) * k;
+        this.zoom.y -= (e.clientY - pan.y) * k;
+        pan.x = e.clientX;
+        pan.y = e.clientY;
+        this.frame(true);
+        cv.style.cursor = 'grabbing';
+        return;
+      }
       const p = this.toBench(e.clientX, e.clientY);
       if (!press) {
         const it = this.locked ? null : this.hit(p.x, p.y);
-        cv.style.cursor = it ? 'pointer' : 'default';
+        cv.style.cursor = it || this.live.some((l) => l.press && l.hit && l.hit(p.x, p.y)) ? 'pointer' : 'default';
         this.onHover && this.onHover(it);
         return;
       }
@@ -893,10 +1116,25 @@ export class Scene {
       }
     };
     const up = (e) => {
+      touches.delete(e.pointerId);
+      try { cv.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
+      if (pinch) {
+        if (touches.size < 2) pinch = null;
+        return;
+      }
+      if (held) {
+        held.release && held.release();
+        held = null;
+        return;
+      }
+      if (pan) {
+        if (pan.moved) lastEmpty = 0;
+        pan = null;
+        return;
+      }
       if (!press) return;
       const pr = press;
       press = null;
-      try { cv.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
       const p = this.toBench(e.clientX, e.clientY);
       this.dropHover = null;
       if (pr.moved && pr.it.kind.movable) {
@@ -916,17 +1154,26 @@ export class Scene {
     const leave = () => {
       if (!press) this.onHover && this.onHover(null);
     };
+    /** @param {WheelEvent} e */
+    const wheel = (e) => {
+      e.preventDefault();
+      const z = (this.home[2] - this.home[0]) / (this.view[2] - this.view[0]);
+      const [fx, fy] = frac(e.clientX, e.clientY);
+      this.zoomAt(z * Math.exp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0022)), this.toBench(e.clientX, e.clientY), fx, fy);
+    };
     cv.addEventListener('pointerdown', down);
     cv.addEventListener('pointermove', move);
     cv.addEventListener('pointerup', up);
     cv.addEventListener('pointercancel', up);
     cv.addEventListener('pointerleave', leave);
+    cv.addEventListener('wheel', wheel, { passive: false });
     this.unbind = () => {
       cv.removeEventListener('pointerdown', down);
       cv.removeEventListener('pointermove', move);
       cv.removeEventListener('pointerup', up);
       cv.removeEventListener('pointercancel', up);
       cv.removeEventListener('pointerleave', leave);
+      cv.removeEventListener('wheel', wheel);
     };
   }
 }

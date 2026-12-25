@@ -418,7 +418,7 @@ function cylinder(g, col) {
 }
 
 /** @param {CanvasRenderingContext2D} g */
-function dropper(g, x, tipY, col, fill) {
+function dropper(g, x, tipY, col, fill, squeeze = 0) {
   g.fillStyle = 'rgba(170,210,235,0.14)';
   g.strokeStyle = GLASS;
   g.lineWidth = 1.3;
@@ -438,10 +438,55 @@ function dropper(g, x, tipY, col, fill) {
   g.fillRect(x - 5, tipY - 40 * fill, 10, 40 * fill);
   g.restore();
   g.stroke();
-  g.fillStyle = '#a03a30';
+  // the teat: pinched flat between finger and thumb while it is squeezed
+  g.fillStyle = squeeze > 0.05 ? '#8a2f27' : '#a03a30';
   g.beginPath();
-  g.ellipse(x, tipY - 62, 7, 12, 0, 0, 7);
+  g.ellipse(x, tipY - 62, 7 - squeeze * 3.2, 12 + squeeze * 1.2, 0, 0, 7);
   g.fill();
+}
+
+/**
+ * The count beside something held in the hand ("2 / 3"), at a size that reads on a phone.
+ * @param {CanvasRenderingContext2D} g @param {any} sc @param {number} x @param {number} y
+ * @param {{n: number, of: string, over: boolean}} c
+ */
+function tally(g, sc, x, y, c) {
+  const fs = sc.labelSize() * 1.25;
+  const text = `${c.n} / ${c.of}`;
+  g.save();
+  g.font = `600 ${fs}px ${FONT}`;
+  g.textBaseline = 'middle';
+  g.textAlign = 'left';
+  const w = g.measureText(text).width + fs * 1.1;
+  const h = fs * 1.75;
+  // on the side of the dropper that has room
+  const left = x + w + 6 > sc.view[2];
+  const bx = left ? x - w : x;
+  rr(g, bx, y - h / 2, w, h, h / 2);
+  g.fillStyle = c.over ? 'rgba(150,40,30,0.92)' : 'rgba(10,18,26,0.82)';
+  g.fill();
+  g.strokeStyle = 'rgba(255,255,255,0.28)';
+  g.lineWidth = Math.max(0.6, fs * 0.07);
+  g.stroke();
+  g.fillStyle = '#f2f6f9';
+  g.fillText(text, bx + fs * 0.55, y + fs * 0.05);
+  g.restore();
+}
+
+/** A ring that beats round the part to press, until it has been pressed once. */
+function beckon(g, x, y, r, t) {
+  const u = (t * 1.1) % 1;
+  g.save();
+  g.lineWidth = 1.6;
+  g.strokeStyle = `rgba(255,255,255,${0.85 - u * 0.75})`;
+  g.beginPath();
+  g.arc(x, y, r + u * 9, 0, 7);
+  g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.8)';
+  g.beginPath();
+  g.arc(x, y, r, 0, 7);
+  g.stroke();
+  g.restore();
 }
 
 /** @param {CanvasRenderingContext2D} g */
@@ -986,6 +1031,24 @@ export function liveAdd(sc, targetId, reagent, how) {
     drops: [],
     /** @type {{age: number, x: number, s: number}[]} */
     grains: [],
+    /** 0–1: the teat is pinched. */
+    squeeze: 0,
+    pressed: false,
+    /** Drops or measures counted so far, when the student works it by pressing it on the bench. @type {{n: number, of: string, over: boolean} | null} */
+    count: null,
+    /** Set by the skill that is worked by pressing this on the bench. @type {null | (() => void)} */
+    press: null,
+    /** @type {null | (() => void)} */
+    release: null,
+    /** Is this bench point on the dropper or spatula (with room for a thumb), or on the vessel under it? */
+    hit(x, y) {
+      const m = mouthOf(sc, targetId);
+      const it = sc.item(targetId);
+      const b = it ? sc.bbox(it) : [m.x - 30, m.y, m.x + 30, m.y + 60];
+      const r = 34;
+      if (how === 'drops') return x > m.x - r - 14 && x < m.x + r + 14 && y > m.y - 130 && y < Math.max(b[3], m.y + 40);
+      return x > m.x - r && x < m.x + 96 && y > m.y - 80 && y < Math.max(b[3], m.y + 40);
+    },
     drop() {
       this.drops.push({ age: 0 });
     },
@@ -995,6 +1058,7 @@ export function liveAdd(sc, targetId, reagent, how) {
     update(dt) {
       for (const d of this.drops) d.age += dt;
       for (const d of this.grains) d.age += dt;
+      this.squeeze += ((this.pressed ? 1 : 0) - this.squeeze) * Math.min(1, dt * (this.pressed ? 30 : 12));
       this.drops = this.drops.filter((d) => d.age < 0.42);
       this.grains = this.grains.filter((d) => d.age < 0.5);
     },
@@ -1017,13 +1081,21 @@ export function liveAdd(sc, targetId, reagent, how) {
       } else if (how === 'drops') {
         const tipY = m.y - 16;
         if (this.flow > 0.01) stream(g, m.x, tipY + 2, m.x, m.y + depth, col, 2.4, t);
-        leaning(g, m.x, tipY, leanOver(sc, targetId, m), (px, py) => dropper(g, px, py, col, this.fill));
+        const lean = leanOver(sc, targetId, m);
+        leaning(g, m.x, tipY, lean, (px, py) => dropper(g, px, py, col, this.fill, this.squeeze));
         g.fillStyle = cssA(col, Math.max(0.75, parseColor(col)[3]));
         for (const d of this.drops) {
           const q = d.age / 0.42;
           g.beginPath();
           g.ellipse(m.x, tipY + 3 + q * q * depth, 2.4, 3.6, 0, 0, 7);
           g.fill();
+        }
+        if (this.count) {
+          // the teat, where the leaning dropper has carried it
+          const tx = m.x + Math.sin(lean) * 62;
+          const ty = tipY - Math.cos(lean) * 62;
+          if (!this.count.n && !this.pressed) beckon(g, tx, ty, 16, t);
+          tally(g, sc, tx + 20, ty, this.count);
         }
       } else {
         g.save();
@@ -1046,6 +1118,10 @@ export function liveAdd(sc, targetId, reagent, how) {
           if (gr.age < 0) continue;
           const q = gr.age / 0.5;
           g.fillRect(m.x - 4 + gr.x * (0.4 + q), m.y - 16 + q * q * (depth + 16), gr.s, gr.s);
+        }
+        if (this.count) {
+          if (!this.count.n && !this.pressed) beckon(g, m.x + 12, m.y - 22, 18, t);
+          tally(g, sc, m.x + 40, m.y - 46, this.count);
         }
       }
     },

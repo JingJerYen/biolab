@@ -262,6 +262,15 @@ Rules of thumb:
 * Two steps in a row must not be satisfied by the identical gesture unless that is intended: the engine only
   compares the gesture with the *current* step.
 
+### The camera follows the work
+
+While a step is carried out the bench view closes in on the apparatus it works on: everything the action
+names (`to`, `on`, `from`, `item`, `at`) and everything its `effects` change. Afterwards it goes back to
+the whole bench, unless a question follows (the close-up stays while it is answered) or, in practice mode,
+the next step works on the same apparatus. So keep `effects` to the items that really change: an effect on
+something at the far end of the bench widens the close-up. Students can also zoom with two fingers or the
+wheel, drag the empty bench to move, and double-tap it to see everything again.
+
 ### Hands-on technique comes from the step
 
 You do not write anything extra for the student to handle the apparatus: the engine reads the step
@@ -272,7 +281,7 @@ You do not write anything extra for the student to handle the apparatus: the eng
 | `add` a solution or liquid, `amount: '25 mL'` or `'about 40 mL'` | a tilt lever; the level in the vessel rises as they pour |
 | `add` with `mode: 'pipette'`, or a volume written to a decimal place (`'25.0 mL'`) | a magnified meniscus to draw up and let down to the mark |
 | `add` with `amount: 'to 0.00 mL'`, `'to 250.0 mL'`, `'to the mark'` | the bulk goes in, then the meniscus is brought onto the mark |
-| `add` with `amount: '3 drops'`, `'a few drops'` | a dropper, one squeeze per drop |
+| `add` with `amount: '3 drops'`, `'a few drops'` | a dropper held over the vessel: the student taps it on the bench, one tap per drop (no panel opens) |
 | `add` a powder or solid, `amount: '2.00 g'`, `'about 2.5 g'` | a balance and a spatula |
 | `add` a powder or solid, `amount: '2 spatulas'` | one press per measure |
 | `pour` from one vessel into another | a tilt lever on the vessel |

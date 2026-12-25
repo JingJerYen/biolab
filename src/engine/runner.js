@@ -87,6 +87,8 @@ export class Runner {
     this.exp = exp;
     this.scene = scene;
     this.mode = opts.mode || 'practice';
+    /** Counts the camera's moves, so that a close-up asked for since is not undone by an older step ending. */
+    this.shot = 0;
     /** Pouring, dropping, weighing and heating are done by hand and graded (off: one click does it). */
     this.handsOn = opts.handsOn !== false;
     /** How each hands-on operation went. */
@@ -320,6 +322,7 @@ export class Runner {
     const sc = this.scene;
     const spec = this.handsOn && !sc.instant ? skillFor(this, st) : null;
     sc.pulses.clear();
+    this.closeIn(st);
     if (this.drawn && this.drawn.index === this.index && a.type === 'add') return void this.deliverDrawn(st);
     if (spec && spec.when === 'before') return void this.openSkill(st, spec);
     this.setBusy(true);
@@ -543,6 +546,62 @@ export class Runner {
     return sc.nameOf(c.to);
   }
 
+  /* ---------------------------------------------------------------- the camera */
+
+  /**
+   * The apparatus a step works on: what its action names and, unless `strict`, what its effects change.
+   * @param {import('../types').Step} st
+   * @param {boolean} [strict]
+   */
+  itemsOf(st, strict = false) {
+    const sc = this.scene;
+    const a = /** @type {any} */ (st.action);
+    /** @type {Set<string>} */
+    const ids = new Set();
+    const add = (/** @type {any} */ id) => {
+      if (typeof id === 'string' && sc.item(id)) ids.add(id);
+    };
+    for (const k of ['to', 'on', 'from', 'item', 'at', 'flask', 'burette']) add(a[k]);
+    if (!strict) {
+      for (const e of [...(st.effects || []), ...(a.during || [])]) if ('on' in e) add(e.on);
+    }
+    return [...ids];
+  }
+
+  /** The camera closes in on what this step works on, so the pouring, the drop, the colour can be seen. */
+  closeIn(st) {
+    const ids = this.itemsOf(st);
+    if (!ids.length || this.scene.instant) return;
+    this.shot++;
+    this.scene.focusOn(ids);
+  }
+
+  /**
+   * A step is over. The close-up stays while a question is asked about what has just happened, and in
+   * practice while the next step works on the same apparatus; otherwise the camera goes back to the
+   * whole bench after a moment, so the next thing can be found.
+   */
+  easeOut() {
+    const sc = this.scene;
+    const focus = sc.focus;
+    if (!focus) return;
+    const nx = this.done ? null : this.exp.steps[this.index];
+    let keep = false;
+    if (nx) {
+      const t = nx.action.type;
+      if (t === 'choose' || t === 'input') keep = true;
+      else if (this.mode === 'practice' && t !== 'scope') {
+        const need = this.itemsOf(nx, true);
+        keep = need.every((id) => focus.includes(id)) && (need.length > 0 || t === 'wait');
+      }
+    }
+    if (keep) return;
+    const shot = ++this.shot;
+    sc.after(this.done ? 0.4 : 1.1, () => {
+      if (this.shot === shot) sc.focusOn(null);
+    });
+  }
+
   /** @param {import('../types').Effect[] | undefined} effects */
   applyEffects(effects) {
     let end = 0;
@@ -586,6 +645,7 @@ export class Runner {
       if (!this.scene.instant) sfx('ding');
       this.begin();
     }
+    this.easeOut();
   }
 
   record(r, quiet = false) {
@@ -666,7 +726,11 @@ export class Runner {
     if (this.done) return null;
     if (this.session && this.session.skill) {
       // the right thing is already in hand: what is left is doing it well, which no hint can do for you
-      this.toast('info', tr('You have the right thing in hand. Use the controls under the bench to finish the step.', '你已經拿對東西了。用實驗桌下方的控制項完成這個步驟。'));
+      this.toast('info', this.session.onBench
+        ? (this.session.drops
+          ? tr('You have the right thing in hand. Tap the dropper on the bench: one tap, one drop.', '你已經拿對東西了。點實驗桌上的滴管：點一下滴一滴。')
+          : tr('You have the right thing in hand. Tap the spatula on the bench: one tap, one measure.', '你已經拿對東西了。點實驗桌上的藥匙：點一下加一匙。'))
+        : tr('You have the right thing in hand. Use the controls under the bench to finish the step.', '你已經拿對東西了。用實驗桌下方的控制項完成這個步驟。'));
       return null;
     }
     const st = this.step;
@@ -687,6 +751,8 @@ export class Runner {
         this.hintsUsed++;
       }
       this.scene.pulses.clear();
+      // a hint points at something on the bench: the whole bench has to be in view
+      this.scene.showAll();
       for (const id of ex.items) this.scene.pulses.add(id);
       this.emit('pulse', ex);
     }
@@ -795,6 +861,7 @@ export class Runner {
   async doWait() {
     const st = this.step;
     if (this.busy || this.done || st.action.type !== 'wait') return;
+    this.closeIn(st);
     this.setBusy(true);
     let end = 0;
     const t0 = this.scene.time;
@@ -1334,6 +1401,7 @@ export class TimingSession {
     const a = this.a;
     this.state = 'running';
     this.t0 = sc.time;
+    this.r.closeIn(this.r.step);
     sfx('beep');
     for (const e of a.during || []) {
       if ('on' in e) sc.apply(e, Math.max(0.2, this.real - (e.delay || 0)));

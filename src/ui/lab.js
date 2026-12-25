@@ -939,6 +939,14 @@ export function openLab(root, exp, opts) {
     const st = runner.step;
     const a = st.action;
     const hidden = ui.mode === 'exam' && !ui.revealed;
+    if (runner.session && runner.session.skill && runner.session.onBench) {
+      // worked by pressing the dropper on the bench: no panel, the bench keeps its room
+      const sk = runner.session;
+      mount(el.dock, h('p.tip', null, sk.drops
+        ? tr(`Tap the dropper on the bench: one short tap, one drop (${sk.targetText}). Hold it down and the liquid runs in as a stream.`, `點實驗桌上的滴管：點一下滴一滴（${sk.targetText}）。按住不放，溶液會變成一道水流衝進去。`)
+        : tr(`Tap the spatula on the bench: each tap tips in one level measure (${sk.targetText}).`, `點實驗桌上的藥匙：每點一下加入一平匙（${sk.targetText}）。`)));
+      return;
+    }
     if (runner.session && runner.session.skill) {
       mount(el.dock, skillDock(runner.session));
       updateSkill(runner.session, el.dock);
@@ -1131,6 +1139,7 @@ export function openLab(root, exp, opts) {
           tip('drop', tr('Add a chemical or use a tool', '加入藥品或使用工具'), tr('Drag it from the shelf onto the apparatus. Or click it, then click the apparatus.', '把它從架上拖到器材上。也可以先點它，再點器材。')),
           tip('hand', tr('Work the apparatus', '操作器材'), tr('Click taps, burners, balances and meters. Drag glassware to move it or to pour from it.', '活栓、本生燈、天平和儀表，點一下就能操作。玻璃器材可以拖曳：移到別處，或把裡面的東西倒出來。')),
           tip('star', tr('Your hands do the work', '親手操作'), tr('Pouring, dropping, weighing, stirring and heating are controlled by you and graded: pour too fast and it splashes, add too much and the sample is spoiled. In a titration, swirl the flask as you add. The hand button at the top switches this off.', '倒液、滴加、秤量、攪拌和加熱都由你控制，並且計入評分：倒太快會濺出來，加太多樣品就報廢。滴定時要邊加邊搖晃錐形瓶。頂端的手形按鈕可以關閉這個模式。')),
+          tip('eye', tr('Look closer', '看近一點'), tr('The view closes in on whatever you are working on. Spread two fingers (or use the wheel) to zoom in yourself, drag the empty bench to move around, and double-tap the empty bench to see everything again.', '操作哪個器材，畫面就會拉近到那裡。也可以自己用兩指張開（或滑鼠滾輪）放大，拖曳空白處移動畫面，在空白處點兩下回到全景。')),
           tip('bulb', tr('Stuck?', '卡住了嗎？'), tr('Ask for a hint: a pink ring shows where to look. Hints cost a few marks, mistakes cost more.', '可以要提示：粉紅色的框線會標出該看的地方。用提示會扣幾分，做錯扣得更多。'))),
         h('button.btn.primary', { type: 'button', onclick: close }, tr('Got it', '知道了'))));
     el.coach.hidden = false;
