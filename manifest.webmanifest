@@ -1,0 +1,37 @@
+{
+  "name": "BioLab 生物實驗室",
+  "short_name": "BioLab",
+  "description": "Practise biology practicals before doing them for real: prepare slides, work a realistic light microscope, run bench experiments. 進實驗室之前，先練習生物實驗：製作玻片、操作逼真的光學顯微鏡、在實驗桌上做實驗。",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "orientation": "landscape",
+  "background_color": "#0e171e",
+  "theme_color": "#0e171e",
+  "categories": [
+    "education"
+  ],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
